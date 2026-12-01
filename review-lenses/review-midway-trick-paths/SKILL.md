@@ -17,15 +17,15 @@ Review changes under `src/midway/` for whether the player's tricks hold up from 
 
 Read "Check trick paths from every start" and "Check scenery motion against what `render.ts` draws" in the midway section of `AGENTS.md`.
 
-For each trick the change adds or changes in `src/midway/world.ts`, list the starts `featureInReach` accepts for its feature, then follow `startTrick`, `playerTrickAt` and `trickPosition` from each of them. Step the whole trick, every 0.01 s, rather than checking one moment. At each step, compare the rider's height with the surface under them, and the tile under them with `isBlocked`.
+For each trick the change can affect, list the starts `featureInReach` accepts for its feature: a trick it adds or changes in `src/midway/world.ts`, a trick whose pose it changes the drawing of in `src/midway/render.ts`, and every trick on a feature whose reach or layout it changes (`featureInReach`, `layoutMidway`, a prop's footprint or height). Then follow `startTrick`, `playerTrickAt` and `trickPosition` from each of them. Step the whole trick, every 0.01 s, rather than checking one moment. At each step, compare the rider's height with the surface under them, and the tile under them with `isBlocked`.
 
 Then read how `drawPlayerTrick` and the rider painters in `src/midway/render.ts` draw that pose: which prop they treat the rider as on, and from which height. The handrail is drawn from `deck - 0.05` while `railHeight` starts at the deck.
 
-Check the tests in `src/midway/world.test.ts` against the same list: a changed trick path is covered when its test loops over starts on every side of each prop, beside the prop included, and in a busy layout.
+Check the tests in `src/midway/world.test.ts` against the same list: a trick on it is covered when its test loops over starts on every side of each prop, beside the prop included, and in a busy layout.
 
 ## Threshold
 
-Report a trick path, from a start the player can reach, that passes through a booth or a neighbouring prop, dips below the surface under the rider, or lands on a blocked tile; a renderer check that treats a ground approach as riding a prop; and a changed trick whose tests leave out a start on one side of a prop, the start beside it, or a busy layout.
+Report a trick path, from a start the player can reach, that passes through a booth or a neighbouring prop, dips below the surface under the rider, or lands on a blocked tile; a renderer check that treats a ground approach as riding a prop; and a trick on the Method's list whose tests leave out a start on one side of a prop, the start beside it, or a busy layout.
 
 Do not report:
 
@@ -37,6 +37,7 @@ Do not report:
 ## Reporting
 
 - Name the trick, the feature and the start, as a point such as `(1.5, 5.5)`, and the layout it was found in.
-- Name the moment, or the part of the trick, where it goes wrong, and what is there: the booth or prop it passes through, or the surface height and the rider's height.
-- State the consequence the player sees, not a worse one: a rider drawn through a booth or under a ramp, or drawn on a prop while beside it.
+- For a path or drawing finding, name the moment, or the part of the trick, where it goes wrong, and what is there: the booth or prop it passes through, or the surface height and the rider's height.
+- For a path or drawing finding, state the consequence the player sees, not a worse one: a rider drawn through a booth or under a ramp, or drawn on a prop while beside it.
+- For a coverage finding, where the trick holds but its tests leave a start out, name the test, the accepted start or layout it leaves out, and say the trick was checked from it and holds. Do not claim a failure you did not find.
 - State the fix, and the start the test should add so the case stays covered.
