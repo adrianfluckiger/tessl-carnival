@@ -1,8 +1,9 @@
 # Tessl Carnival: agent guide
 
 A small browser carnival. The midway (`index.html`, `src/main.ts`,
-`src/midway/`) is a walkable isometric map with a booth for every game; each
-game lives in its own folder under `src/games/`.
+`src/midway/`) is a walkable isometric map with a booth for every game, except
+the ones `OFF_THE_MAP` in `src/main.ts` hides for now; each game lives in its
+own folder under `src/games/`.
 
 ## The workshop
 
@@ -76,7 +77,8 @@ src/
 ## The midway
 
 The midway is a walkable map, drawn on a 2D canvas, with a booth for every game
-that `src/games/index.ts` finds.
+that `src/games/index.ts` finds, except the ones `OFF_THE_MAP` in `src/main.ts`
+hides for now.
 
 - A new game gets its booth automatically when its folder has a `game.ts` with a
   default export. Adding a game never needs a change in `src/midway/` or
@@ -86,6 +88,32 @@ that `src/games/index.ts` finds.
   the midway shows about a game, such as scores, usually go there.
 - `src/midway/` is the map itself: layout, movement and drawing. Keep it plain 2D
   canvas so it stays fast on slow laptops.
+- **Check scenery motion against what `render.ts` draws.** Animated scenery
+  keeps its motion in plain pose functions in `src/midway/world.ts` (such as
+  `railSkaterAt`), tested in `world.test.ts`. Test that motion against what
+  `src/midway/render.ts` actually draws, not only the shape functions: the
+  handrail is drawn from `deck - 0.05` while `railHeight` starts at the deck,
+  and the held board's hand is chosen in `render.ts`
+  (`hand(s < 0.5 ? dir : -dir)`). Step the whole loop every 0.01 s to check
+  clearance and jumps, not one moment.
+- **Check trick paths from every start.** The player's trick paths in
+  `world.ts` (ride-in, ride-up, the trick and the roll out) start wherever the
+  player stands, so check them from every start `featureInReach` accepts: in
+  front of, behind and beside each prop of the feature, including in front of
+  its neighbouring prop, and in a busy layout such as
+  `layoutMidway(['a', 'b', 'c', 'd'])`. Along the whole path the rider stays on
+  or above any prop under them (`halfpipeHeight`, `quarterPipeHeight`,
+  `stairSlopeHeight`), and off the feature stays off tiles where `isBlocked` is
+  true, booths included. Code in `render.ts` that decides whether the rider is
+  on a prop checks both footprint coordinates (`u` and `v`), not only the one
+  along the prop.
+- **Keep the caller's `globalAlpha`.** Booth, prop and arch painters in
+  `render.ts` run inside `faded` in `src/midway/midway.ts`, which lowers
+  `ctx.globalAlpha` when scenery hides the player. A painter that needs
+  transparency multiplies the alpha it was given and puts it back, as the stage
+  lights do, or wraps its drawing in `ctx.save()` / `ctx.restore()`. Never set
+  `globalAlpha` to a fixed number inside one. (`drawFloaters` is called outside
+  `faded`, so its reset to `1` is fine.)
 
 ## House rules
 
@@ -114,6 +142,23 @@ that `src/games/index.ts` finds.
 You often work on an issue with nobody around to answer questions.
 
 - **Read the issue's "Done when"** and treat it as the checklist.
+- **"It's not on the carnival" means check the deploy.** A merge reaches the
+  Pages link only when the **Deploy to GitHub Pages** run for that commit
+  deploys it. When an issue or review says a merged change isn't showing, find
+  the run for the merge commit with
+  `gh run list --workflow pages.yml --commit <merge sha>`, then
+  `gh run view <run id>` to see its jobs, before calling it done. It's live
+  only when that run finished and its `deploy` job succeeded. A run still going
+  isn't done yet. A successful run whose `build` and `deploy` were skipped means
+  Pages is off in this repository, so nothing was published: say so. If the run
+  failed, read the failed job's log (`gh run view <run id> --log-failed`). A
+  failure outside the change, such as the Pages API or an artifact not found,
+  gets one re-run (`gh run rerun <run id> --failed`); check that re-run's
+  result the same way. A failure in `npm ci`, `npm run build` or the Pages
+  setup will fail again on the same commit, so it needs a fix, in its own
+  issue when it's outside yours. Until a run deploys the change, say which run
+  failed or skipped and why in your reply, and don't close the issue as
+  already done.
 - **Stay inside the issue.** If you notice something else wrong along the way,
   such as a stale doc, a weak test or a colour that skips the theme, don't fix
   it: mention it in the pull request so it can get its own issue.
@@ -123,8 +168,29 @@ You often work on an issue with nobody around to answer questions.
   `.tessl/` and `package-lock.json`.
 - **Don't add dependencies.** `npm ci` has to stay quick, and the cloud machine
   can't install system packages.
-- **Before you finish,** run `npm run format`, then `npm run check`, and make
-  sure every README you touched still matches the code.
+- **Before you reply that a review finding is fixed,** check that the pull
+  request's head contains the commit you just pushed. Read the head with
+  `gh pr view <n> --json state,headRefOid`, then
+  `git fetch origin <headRefOid>` and
+  `git merge-base --is-ancestor <your sha> <headRefOid>`. A merged pull request
+  keeps the head it merged with, so if it is open, or merged, and that exits 0
+  (the head is your commit or a later one built on it), the fix is in it and
+  you can reply as usual. If the fetch fails or `merge-base` exits with
+  anything but 0 or 1, you can't tell: don't write "Fixed in <sha>", don't
+  resolve the thread, and say which command failed and that you couldn't
+  confirm the fix is in, without claiming it is missing. Otherwise (exit 1, or
+  the pull request closed without merging) your commit is not in what merged:
+  don't write "Fixed in <sha>" and don't resolve the thread. If it merged, say
+  on the pull request that the fix was pushed after the merge, name the
+  commit, and say `main` still has the problem, so its owner can decide on a
+  follow-up issue. If it closed without merging, name the commit and say the
+  fix never reached `main`.
+- **Before you finish,** run `npm run format`, then `npm run check`. Then look
+  for docs your change makes untrue: search `README.md`, `AGENTS.md`, `skills/`
+  and the game READMEs for what changed (a game id, a function or constant
+  name, a promise such as "a booth for every game") and fix them in the same
+  change. That is part of the issue: "Stay inside the issue" is about docs that
+  were already wrong before your change.
 - **In the pull request,** say what changed and how to try it, and end with
   `Closes #<issue number>`.
 
