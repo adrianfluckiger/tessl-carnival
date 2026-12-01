@@ -52,7 +52,7 @@ docs/social-preview.jpg   the 1280x640 image for link previews and GitHub's soci
 docs/jit-board-queue.md   the design for the workshop's advanced stretch
 tessl-factory/skills/     sample skills for maintenance loops
 .tessl-code-review.yml    the Tessl Code Review profile: which lenses run, and on which paths
-review-lenses/            the review lenses: the four tessl/code-review defaults and the house rules lens
+review-lenses/            the review lenses: the four tessl/code-review defaults, the house rules lens and the midway trick paths lens
 src/
   main.ts                 the router (#/play/<game-id>) and the midway's overlay
   midway/                 the walkable midway map
@@ -97,16 +97,19 @@ hides for now.
   (`hand(s < 0.5 ? dir : -dir)`). Step the whole loop every 0.01 s to check
   clearance and jumps, not one moment.
 - **Check trick paths from every start.** The player's trick paths in
-  `world.ts` (ride-in, ride-up, the trick and the roll out) start wherever the
-  player stands, so check them from every start `featureInReach` accepts: in
+  `world.ts` (ride-in, ride-up, the trick, the roll out and the landing) start
+  wherever the player stands, so test any new or changed trick, and the pose
+  drawn for it, from every start `featureInReach` accepts: in
   front of, behind and beside each prop of the feature, including in front of
   its neighbouring prop, and in a busy layout such as
   `layoutMidway(['a', 'b', 'c', 'd'])`. Along the whole path the rider stays on
   or above any prop under them (`halfpipeHeight`, `quarterPipeHeight`,
   `stairSlopeHeight`), and off the feature stays off tiles where `isBlocked` is
-  true, booths included. Code in `render.ts` that decides whether the rider is
-  on a prop checks both footprint coordinates (`u` and `v`), not only the one
-  along the prop.
+  true, booths and neighbouring props included. Code in `render.ts` that
+  decides whether the rider is on a prop checks both footprint coordinates (`u`
+  and `v`), not only the one along the prop, so a ground approach beside a prop
+  is not drawn as riding it. The `review-midway-trick-paths` lens checks this
+  on changes to `src/midway/`.
 - **Keep the caller's `globalAlpha`.** Booth, prop and arch painters in
   `render.ts` run inside `faded` in `src/midway/midway.ts`, which lowers
   `ctx.globalAlpha` when scenery hides the player. A painter that needs
