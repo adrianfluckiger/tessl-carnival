@@ -1,8 +1,9 @@
 # Tessl Carnival: agent guide
 
 A small browser carnival. The midway (`index.html`, `src/main.ts`,
-`src/midway/`) is a walkable isometric map with a booth for every game; each
-game lives in its own folder under `src/games/`.
+`src/midway/`) is a walkable isometric map with a booth for every game, except
+the ones `OFF_THE_MAP` in `src/main.ts` hides for now; each game lives in its
+own folder under `src/games/`.
 
 ## The workshop
 
@@ -76,7 +77,8 @@ src/
 ## The midway
 
 The midway is a walkable map, drawn on a 2D canvas, with a booth for every game
-that `src/games/index.ts` finds.
+that `src/games/index.ts` finds, except the ones `OFF_THE_MAP` in `src/main.ts`
+hides for now.
 
 - A new game gets its booth automatically when its folder has a `game.ts` with a
   default export. Adding a game never needs a change in `src/midway/` or
@@ -86,6 +88,32 @@ that `src/games/index.ts` finds.
   the midway shows about a game, such as scores, usually go there.
 - `src/midway/` is the map itself: layout, movement and drawing. Keep it plain 2D
   canvas so it stays fast on slow laptops.
+- **Check scenery motion against what `render.ts` draws.** Animated scenery
+  keeps its motion in plain pose functions in `src/midway/world.ts` (such as
+  `railSkaterAt`), tested in `world.test.ts`. Test that motion against what
+  `src/midway/render.ts` actually draws, not only the shape functions: the
+  handrail is drawn from `deck - 0.05` while `railHeight` starts at the deck,
+  and the held board's hand is chosen in `render.ts`
+  (`hand(s < 0.5 ? dir : -dir)`). Step the whole loop every 0.01 s to check
+  clearance and jumps, not one moment.
+- **Check trick paths from every start.** The player's trick paths in
+  `world.ts` (ride-in, ride-up, the trick and the roll out) start wherever the
+  player stands, so check them from every start `featureInReach` accepts: in
+  front of, behind and beside each prop of the feature, including in front of
+  its neighbouring prop, and in a busy layout such as
+  `layoutMidway(['a', 'b', 'c', 'd'])`. Along the whole path the rider stays on
+  or above any prop under them (`halfpipeHeight`, `quarterPipeHeight`,
+  `stairSlopeHeight`), and off the feature stays off tiles where `isBlocked` is
+  true, booths included. Code in `render.ts` that decides whether the rider is
+  on a prop checks both footprint coordinates (`u` and `v`), not only the one
+  along the prop.
+- **Keep the caller's `globalAlpha`.** Booth, prop and arch painters in
+  `render.ts` run inside `faded` in `src/midway/midway.ts`, which lowers
+  `ctx.globalAlpha` when scenery hides the player. A painter that needs
+  transparency multiplies the alpha it was given and puts it back, as the stage
+  lights do, or wraps its drawing in `ctx.save()` / `ctx.restore()`. Never set
+  `globalAlpha` to a fixed number inside one. (`drawFloaters` is called outside
+  `faded`, so its reset to `1` is fine.)
 
 ## House rules
 
@@ -114,6 +142,14 @@ that `src/games/index.ts` finds.
 You often work on an issue with nobody around to answer questions.
 
 - **Read the issue's "Done when"** and treat it as the checklist.
+- **"It's not on the carnival" means check the deploy.** A merge reaches the
+  Pages link only when the **Deploy to GitHub Pages** run for that commit
+  succeeds. When an issue or review says a merged change isn't showing, run
+  `gh run list --workflow pages.yml --branch main --limit 1` before calling it
+  done. If that run failed, the fix is to re-run it
+  (`gh run rerun <run id> --failed`), not a code change. If you can't re-run
+  it, say which run failed in your reply, and don't close the issue as already
+  done.
 - **Stay inside the issue.** If you notice something else wrong along the way,
   such as a stale doc, a weak test or a colour that skips the theme, don't fix
   it: mention it in the pull request so it can get its own issue.
@@ -123,8 +159,19 @@ You often work on an issue with nobody around to answer questions.
   `.tessl/` and `package-lock.json`.
 - **Don't add dependencies.** `npm ci` has to stay quick, and the cloud machine
   can't install system packages.
-- **Before you finish,** run `npm run format`, then `npm run check`, and make
-  sure every README you touched still matches the code.
+- **Before you reply that a review finding is fixed,** check that the pull
+  request is still open and its head is the commit you just pushed
+  (`gh pr view <n> --json state,headRefOid`). If it merged or closed while you
+  worked, your commit is not on `main`: don't write "Fixed in <sha>" and don't
+  resolve the thread. Say on the pull request that the fix was pushed after the
+  merge, name the commit, and say `main` still has the problem, so its owner
+  can decide on a follow-up issue.
+- **Before you finish,** run `npm run format`, then `npm run check`. Then look
+  for docs your change makes untrue: search `README.md`, `AGENTS.md`, `skills/`
+  and the game READMEs for what changed (a game id, a function or constant
+  name, a promise such as "a booth for every game") and fix them in the same
+  change. That is part of the issue: "Stay inside the issue" is about docs that
+  were already wrong before your change.
 - **In the pull request,** say what changed and how to try it, and end with
   `Closes #<issue number>`.
 

@@ -18,7 +18,14 @@ Read `src/games/water-cannon/game.ts` first: it is the pattern to copy.
    - `README.md`
 3. **Write the logic as plain functions** in `game.ts`: a `createState()` and
    functions like `step(state, dt)` and the player's actions. Export them, and
-   keep them free of the canvas and the DOM so Vitest can run them.
+   keep them free of the canvas and the DOM so Vitest can run them. Keep the
+   logic in step with what `start` draws. A hit test covers exactly what the
+   player sees: share the size constants between the hit test and the drawing,
+   and leave out anything the drawing covers, such as a hole's front lip
+   (`onMole` and `MOLE_RADIUS` in `src/games/whack-a-mole/game.ts`). When
+   something lands or fires partway through `step(state, dt)`, advance to that
+   moment, resolve it, then advance the rest of `dt` (`step` and `DROP_TIME` in
+   `src/games/hook-a-duck/game.ts`).
 4. **Export the game** from `game.ts`, as a named export and as the default
    export. The default export is how the midway finds it:
 
@@ -47,7 +54,8 @@ Read `src/games/water-cannon/game.ts` first: it is the pattern to copy.
 7. **Don't touch `src/games/index.ts`.** It finds every folder whose `game.ts`
    has a default export, so the new game registers itself.
 8. **Test the logic** in `game.test.ts`: the starting state, scoring, how a round
-   ends, and any edge the README promises.
+   ends, and any edge the README promises, including a click just outside the
+   drawn shape and an event that lands partway through a frame.
 9. **Write the README:** how to play, how scoring works and the files in the folder.
 10. **Run `npm run format`, then `npm run check`,** and fix anything it
     reports. If you can open a browser, also run `npm run dev`, walk to the new
