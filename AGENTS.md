@@ -169,15 +169,18 @@ You often work on an issue with nobody around to answer questions.
 - **Don't add dependencies.** `npm ci` has to stay quick, and the cloud machine
   can't install system packages.
 - **Before you reply that a review finding is fixed,** check that the pull
-  request's head is the commit you just pushed
-  (`gh pr view <n> --json state,headRefOid`). A merged pull request keeps the
-  head it merged with, so if it is open, or merged, with your commit as its
-  head, the fix is in it and you can reply as usual. Otherwise your commit is
-  not in what merged: don't write "Fixed in <sha>" and don't resolve the
-  thread. If it merged, say on the pull request that the fix was pushed after
-  the merge, name the commit, and say `main` still has the problem, so its
-  owner can decide on a follow-up issue. If it closed without merging, name
-  the commit and say the fix never reached `main`.
+  request's head contains the commit you just pushed. Read the head with
+  `gh pr view <n> --json state,headRefOid`, then
+  `git fetch origin <headRefOid>` and
+  `git merge-base --is-ancestor <your sha> <headRefOid>`. A merged pull request
+  keeps the head it merged with, so if it is open, or merged, and that exits 0
+  (the head is your commit or a later one built on it), the fix is in it and
+  you can reply as usual. Otherwise your commit is not in what merged: don't
+  write "Fixed in <sha>" and don't resolve the thread. If it merged, say on the
+  pull request that the fix was pushed after the merge, name the commit, and
+  say `main` still has the problem, so its owner can decide on a follow-up
+  issue. If it closed without merging, name the commit and say the fix never
+  reached `main`.
 - **Before you finish,** run `npm run format`, then `npm run check`. Then look
   for docs your change makes untrue: search `README.md`, `AGENTS.md`, `skills/`
   and the game READMEs for what changed (a game id, a function or constant
