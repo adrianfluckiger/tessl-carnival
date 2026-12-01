@@ -175,12 +175,16 @@ You often work on an issue with nobody around to answer questions.
   `git merge-base --is-ancestor <your sha> <headRefOid>`. A merged pull request
   keeps the head it merged with, so if it is open, or merged, and that exits 0
   (the head is your commit or a later one built on it), the fix is in it and
-  you can reply as usual. Otherwise your commit is not in what merged: don't
-  write "Fixed in <sha>" and don't resolve the thread. If it merged, say on the
-  pull request that the fix was pushed after the merge, name the commit, and
-  say `main` still has the problem, so its owner can decide on a follow-up
-  issue. If it closed without merging, name the commit and say the fix never
-  reached `main`.
+  you can reply as usual. If the fetch fails or `merge-base` exits with
+  anything but 0 or 1, you can't tell: don't write "Fixed in <sha>", don't
+  resolve the thread, and say which command failed and that you couldn't
+  confirm the fix is in, without claiming it is missing. Otherwise (exit 1, or
+  the pull request closed without merging) your commit is not in what merged:
+  don't write "Fixed in <sha>" and don't resolve the thread. If it merged, say
+  on the pull request that the fix was pushed after the merge, name the
+  commit, and say `main` still has the problem, so its owner can decide on a
+  follow-up issue. If it closed without merging, name the commit and say the
+  fix never reached `main`.
 - **Before you finish,** run `npm run format`, then `npm run check`. Then look
   for docs your change makes untrue: search `README.md`, `AGENTS.md`, `skills/`
   and the game READMEs for what changed (a game id, a function or constant
