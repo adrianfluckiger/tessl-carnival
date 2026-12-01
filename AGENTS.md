@@ -144,12 +144,21 @@ You often work on an issue with nobody around to answer questions.
 - **Read the issue's "Done when"** and treat it as the checklist.
 - **"It's not on the carnival" means check the deploy.** A merge reaches the
   Pages link only when the **Deploy to GitHub Pages** run for that commit
-  succeeds. When an issue or review says a merged change isn't showing, run
-  `gh run list --workflow pages.yml --branch main --limit 1` before calling it
-  done. If that run failed, the fix is to re-run it
-  (`gh run rerun <run id> --failed`), not a code change. If you can't re-run
-  it, say which run failed in your reply, and don't close the issue as already
-  done.
+  deploys it. When an issue or review says a merged change isn't showing, find
+  the run for the merge commit with
+  `gh run list --workflow pages.yml --commit <merge sha>`, then
+  `gh run view <run id>` to see its jobs, before calling it done. It's live
+  only when that run finished and its `deploy` job succeeded. A run still going
+  isn't done yet. A successful run whose `build` and `deploy` were skipped means
+  Pages is off in this repository, so nothing was published: say so. If the run
+  failed, read the failed job's log (`gh run view <run id> --log-failed`). A
+  failure outside the change, such as the Pages API or an artifact not found,
+  gets one re-run (`gh run rerun <run id> --failed`); check that re-run's
+  result the same way. A failure in `npm ci`, `npm run build` or the Pages
+  setup will fail again on the same commit, so it needs a fix, in its own
+  issue when it's outside yours. Until a run deploys the change, say which run
+  failed or skipped and why in your reply, and don't close the issue as
+  already done.
 - **Stay inside the issue.** If you notice something else wrong along the way,
   such as a stale doc, a weak test or a colour that skips the theme, don't fix
   it: mention it in the pull request so it can get its own issue.
@@ -160,12 +169,15 @@ You often work on an issue with nobody around to answer questions.
 - **Don't add dependencies.** `npm ci` has to stay quick, and the cloud machine
   can't install system packages.
 - **Before you reply that a review finding is fixed,** check that the pull
-  request is still open and its head is the commit you just pushed
-  (`gh pr view <n> --json state,headRefOid`). If it merged or closed while you
-  worked, your commit is not on `main`: don't write "Fixed in <sha>" and don't
-  resolve the thread. Say on the pull request that the fix was pushed after the
-  merge, name the commit, and say `main` still has the problem, so its owner
-  can decide on a follow-up issue.
+  request's head is the commit you just pushed
+  (`gh pr view <n> --json state,headRefOid`). A merged pull request keeps the
+  head it merged with, so if it is open, or merged, with your commit as its
+  head, the fix is in it and you can reply as usual. Otherwise your commit is
+  not in what merged: don't write "Fixed in <sha>" and don't resolve the
+  thread. If it merged, say on the pull request that the fix was pushed after
+  the merge, name the commit, and say `main` still has the problem, so its
+  owner can decide on a follow-up issue. If it closed without merging, name
+  the commit and say the fix never reached `main`.
 - **Before you finish,** run `npm run format`, then `npm run check`. Then look
   for docs your change makes untrue: search `README.md`, `AGENTS.md`, `skills/`
   and the game READMEs for what changed (a game id, a function or constant
