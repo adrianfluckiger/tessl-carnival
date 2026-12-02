@@ -16,6 +16,9 @@ import {
   poolHeight,
   poolSkaterAt,
   playerTrickAt,
+  PODIUM_BLOCKS,
+  podiumLiftAt,
+  sprayDropsAt,
   PUNK_BEAT,
   QUARTER_PIPE,
   quarterPipeHeight,
@@ -2201,6 +2204,154 @@ function skatePool(ctx: Ctx, prop: Prop, t: number) {
   ctx.restore();
 }
 
+/**
+ * A skater standing still, drawn like `skater` with their feet at `feet`.
+ * Each hand, left then right, is where it is given from the feet, and `hold`
+ * draws what they hold, under their hands.
+ */
+function standingSkater(
+  ctx: Ctx,
+  feet: Pt,
+  look: SkaterLook,
+  hands: readonly [Pt, Pt],
+  dir: number,
+  hold: () => void,
+) {
+  const [x, y] = feet;
+  oval(ctx, x, y, 5, 2, palette.shadow);
+  const hip = y - 8;
+  const shoulder = hip - 8;
+  for (const side of [-1, 1]) {
+    stroke(
+      ctx,
+      [
+        [x + side * 1.4, hip],
+        [x + side * 2.6, (hip + y) / 2],
+        [x + side * 3.2, y],
+      ],
+      look.pants,
+      2.6,
+    );
+  }
+  ctx.fillStyle = look.shirt;
+  ctx.beginPath();
+  ctx.roundRect(x - 3.5, shoulder - 1.5, 7, 9.5, 3);
+  ctx.fill();
+  const head = shoulder - 5.5;
+  oval(ctx, x, head, 4, 4, look.skin);
+  ctx.fillStyle = look.helmet;
+  ctx.beginPath();
+  ctx.arc(x, head - 0.5, 4.4, Math.PI, Math.PI * 2);
+  ctx.fill();
+  oval(ctx, x - 1.5 + dir, head + 0.2, 0.6, 0.7, palette.ink);
+  oval(ctx, x + 1.5 + dir, head + 0.2, 0.6, 0.7, palette.ink);
+  hold();
+  hands.forEach((hand, i) => {
+    const side = i === 0 ? -1 : 1;
+    stroke(
+      ctx,
+      [
+        [x + side * 3.5, shoulder + 1],
+        [x + hand[0], y + hand[1]],
+      ],
+      look.skin,
+      2,
+    );
+  });
+}
+
+/** The skaters on the podium, by place: gold, silver and bronze helmets. */
+const PODIUM_SKATERS: Record<1 | 2 | 3, SkaterLook> = {
+  1: {
+    skin: palette.skins[0],
+    shirt: palette.shirts[3],
+    pants: palette.pants[0],
+    helmet: palette.gold,
+  },
+  2: {
+    skin: palette.skins[2],
+    shirt: palette.shirts[4],
+    pants: palette.pants[1],
+    helmet: palette.metal,
+  },
+  3: {
+    skin: palette.skins[3],
+    shirt: palette.shirts[1],
+    pants: palette.pants[2],
+    helmet: palette.woodLight,
+  },
+};
+
+/**
+ * The skate contest podium: three blocks marked 1, 2 and 3, the winner on
+ * the top one pumping their skateboard over their head, and second and third
+ * place either side holding their boards and spraying champagne over them.
+ */
+function podium(ctx: Ctx, prop: Prop, t: number) {
+  const x0 = prop.x + 0.1;
+  const x1 = prop.x + 0.9;
+  poly(ctx, rectPoints({ x: x0 + 0.15, y: prop.y + 0.15, w: x1 - x0, h: prop.h }), palette.shadow);
+  const feet = PODIUM_BLOCKS.map((block, i) => at(prop.x + 0.5, prop.y + i + 0.5, block.height));
+  const winner = feet[PODIUM_BLOCKS.findIndex((block) => block.place === 1)];
+  const sprays: { mouth: Pt; target: Pt; phase: number }[] = [];
+
+  PODIUM_BLOCKS.forEach((block, i) => {
+    const y = prop.y + i;
+    box(ctx, x0, y, x1 - x0, 1, 0, block.height, palette.white, palette.creamShade, palette.cream);
+    // The place, on the side facing down-right.
+    const face = at(x1, y + 0.5, block.height / 2);
+    ctx.save();
+    ctx.transform(0.894, -0.447, 0, 1, face[0], face[1]);
+    fittedText(ctx, String(block.place), 0, 0, 10, block.height * 0.7, palette.red);
+    ctx.restore();
+
+    const look = PODIUM_SKATERS[block.place];
+    const [fx, fy] = feet[i];
+    if (block.place === 1) {
+      // Both hands up, holding the board flat over their head.
+      const lift = podiumLiftAt(t);
+      const reach = lerp(-26.5, -30, lift);
+      standingSkater(
+        ctx,
+        feet[i],
+        look,
+        [
+          [-5.5, reach],
+          [5.5, reach],
+        ],
+        0,
+        () => skateboard(ctx, [fx, fy + reach - 2], [1, 0], 0, 0),
+      );
+      return;
+    }
+    // The board hangs from the hand away from the winner, and the bottle in
+    // the other points up at them.
+    const dir = Math.sign(winner[0] - fx);
+    const bottle: Pt = [dir * 5.5, -19];
+    const board: Pt = [-dir * 5, -9];
+    const hand = (p: Pt, dx: number, dy: number): Pt => [fx + p[0] + dir * dx, fy + p[1] + dy];
+    const mouth = hand(bottle, 2, -6);
+    standingSkater(ctx, feet[i], look, dir > 0 ? [board, bottle] : [bottle, board], dir, () => {
+      skateboard(ctx, hand(board, -1.5, 2), [0, 1], dir > 0 ? 1.2 : Math.PI - 1.2, 0);
+      stroke(ctx, [hand(bottle, -1, 2.5), hand(bottle, 1, -3)], palette.bottle, 2.8);
+      stroke(ctx, [hand(bottle, 1, -3), mouth], palette.bottle, 1.4);
+      oval(ctx, mouth[0], mouth[1], 0.9, 0.9, palette.gold);
+    });
+    sprays.push({ mouth, target: [winner[0] - dir * 3.5, winner[1] - 16], phase: i * 0.37 });
+  });
+
+  // The champagne, arcing up out of each bottle and down onto the winner.
+  for (const { mouth, target, phase } of sprays) {
+    const control: Pt = [lerp(mouth[0], target[0], 0.3), Math.min(mouth[1], target[1]) - 8];
+    sprayDropsAt(t + phase).forEach((s, i) => {
+      const x = lerp(lerp(mouth[0], control[0], s), lerp(control[0], target[0], s), s);
+      const y = lerp(lerp(mouth[1], control[1], s), lerp(control[1], target[1], s), s);
+      const r = lerp(1.1, 0.6, s);
+      oval(ctx, x, y + ((i % 3) - 1) * 0.7, r, r, i % 2 ? palette.white : palette.champagne);
+    });
+  }
+}
+
 /** How high the stair set's surface is under a point on it, in pixels. */
 function stairSurface(u: number, v: number): number {
   const { deck, stairs, steps, stairWidth, height } = STAIR_SET;
@@ -2765,6 +2916,7 @@ const PROP_HEIGHTS: Record<Prop['kind'], number> = {
   stage: CONCERT_STAGE.height + 70,
   billboard: BILLBOARD_HEIGHT + 40,
   'brand-tent': BRAND_TENT.peak + 10,
+  podium: Math.max(...PODIUM_BLOCKS.map((block) => block.height)) + 40,
 };
 
 /** Roughly the screen box a prop is drawn in. */
@@ -3054,6 +3206,8 @@ export function drawProp(ctx: Ctx, prop: Prop, t: number, trick?: PlayerTrick) {
       return billboard(ctx, prop, t);
     case 'brand-tent':
       return brandTent(ctx, prop);
+    case 'podium':
+      return podium(ctx, prop, t);
   }
 }
 

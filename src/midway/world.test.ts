@@ -31,6 +31,9 @@ import {
   PLAYER_SURF_TIMES,
   PLAYER_TRICK_LENGTH,
   playerTrickAt,
+  PODIUM_BLOCKS,
+  PODIUM_PUMP,
+  podiumLiftAt,
   POOL_AIR,
   POOL_LANES,
   POOL_RIDE,
@@ -58,6 +61,9 @@ import {
   SKATE_POOL,
   SKATE_BRANDS,
   skaterAt,
+  SPRAY_DROPS,
+  SPRAY_FLIGHT,
+  sprayDropsAt,
   STAIR_SET,
   stairSlopeHeight,
   toScreen,
@@ -95,7 +101,7 @@ describe('layoutMidway', () => {
     const bottom = Math.max(...course.map((p) => p.y + p.h));
     const right = Math.max(...course.map((p) => p.x + p.w));
     for (const prop of map.props) {
-      if (['billboard', 'skate-pool'].includes(prop.kind)) continue;
+      if (['billboard', 'skate-pool', 'podium'].includes(prop.kind)) continue;
       const level = prop.y < bottom && top < prop.y + prop.h;
       expect(level && prop.x >= right, `${prop.kind} at ${prop.x},${prop.y}`).toBe(false);
     }
@@ -315,6 +321,42 @@ describe('layoutMidway', () => {
           other.y < pool.y + pool.h &&
           pool.y < other.y + other.h;
         expect(overlaps).toBe(false);
+      }
+    }
+  });
+
+  it('puts the skate contest podium on the grass between the stair set and the pool', () => {
+    for (const games of [0, 1, 4, 9, 15]) {
+      const map = layoutMidway(Array.from({ length: games }, (_, i) => `game-${i}`));
+      const podiums = map.props.filter((p) => p.kind === 'podium');
+      expect(podiums).toHaveLength(1);
+      const podium = podiums[0];
+      expect(podium.w * podium.h).toBe(PODIUM_BLOCKS.length);
+      const stairs = map.props.find((p) => p.kind === 'stair-rail')!;
+      const pool = map.props.find((p) => p.kind === 'skate-pool')!;
+      // Across from the stair set, level with it and the pool.
+      expect(podium.x).toBeGreaterThanOrEqual(stairs.x + stairs.w);
+      expect(podium.x + podium.w).toBeLessThanOrEqual(pool.x);
+      expect(podium.y).toBeGreaterThanOrEqual(Math.min(stairs.y, pool.y));
+      expect(podium.y + podium.h).toBeLessThanOrEqual(
+        Math.max(stairs.y + stairs.h, pool.y + pool.h),
+      );
+      // Clear of the avenue, on grass, and blocked.
+      expect(podium.x >= map.avenueX + 2 || podium.x + podium.w <= map.avenueX).toBe(true);
+      for (let y = podium.y; y < podium.y + podium.h; y++) {
+        for (let x = podium.x; x < podium.x + podium.w; x++) {
+          expect(map.ground[y * map.width + x], `${games} games: ${x},${y}`).toBe('grass');
+          expect(isBlocked(map, x, y)).toBe(true);
+        }
+      }
+      for (const other of [...map.props, ...map.booths]) {
+        if (other === podium) continue;
+        const overlaps =
+          other.x < podium.x + podium.w &&
+          podium.x < other.x + other.w &&
+          other.y < podium.y + podium.h &&
+          podium.y < other.y + other.h;
+        expect(overlaps, `${games} games: ${other.x},${other.y}`).toBe(false);
       }
     }
   });
@@ -1485,5 +1527,45 @@ describe('crowd surfing at the punk concert', () => {
       expect(feature.near).toBeUndefined();
       expect(feature.tricks).toHaveLength(3);
     }
+  });
+});
+
+describe('the skate contest podium', () => {
+  it('stands second, first and third from left to right on screen, the winner highest', () => {
+    // Blocks run along y from the back, and +y runs down-left on screen.
+    expect(PODIUM_BLOCKS.map((block) => block.place)).toEqual([3, 1, 2]);
+    const height = (place: number) => PODIUM_BLOCKS.find((b) => b.place === place)!.height;
+    expect(height(1)).toBeGreaterThan(height(2));
+    expect(height(2)).toBeGreaterThan(height(3));
+    expect(height(3)).toBeGreaterThan(0);
+  });
+
+  it("pumps the winner's board up and back down, over and over", () => {
+    expect(podiumLiftAt(0)).toBeCloseTo(0);
+    expect(podiumLiftAt(PODIUM_PUMP / 2)).toBeCloseTo(1);
+    for (let t = 0; t < 3 * PODIUM_PUMP; t += 0.01) {
+      const lift = podiumLiftAt(t);
+      expect(lift).toBeGreaterThanOrEqual(0);
+      expect(lift).toBeLessThanOrEqual(1);
+      expect(Math.abs(podiumLiftAt(t + 0.01) - lift)).toBeLessThan(0.05);
+      expect(podiumLiftAt(t + PODIUM_PUMP)).toBeCloseTo(lift);
+    }
+  });
+
+  it('keeps champagne flying from each bottle onto the winner', () => {
+    for (let t = 0; t < 3 * SPRAY_FLIGHT; t += 0.01) {
+      const drops = sprayDropsAt(t);
+      expect(drops).toHaveLength(SPRAY_DROPS);
+      for (const s of drops) {
+        expect(s).toBeGreaterThanOrEqual(0);
+        expect(s).toBeLessThan(1);
+      }
+      // Always one drop near the bottle and one near the winner.
+      expect(Math.min(...drops)).toBeLessThan(1 / SPRAY_DROPS + 1e-9);
+      expect(Math.max(...drops)).toBeGreaterThan(1 - 1 / SPRAY_DROPS - 1e-9);
+    }
+    // Each drop flies forward from the bottle.
+    const [first] = sprayDropsAt(0.1);
+    expect(sprayDropsAt(0.11)[0]).toBeGreaterThan(first);
   });
 });

@@ -53,7 +53,8 @@ export type PropKind =
   | 'skate-pool'
   | 'stage'
   | 'billboard'
-  | 'brand-tent';
+  | 'brand-tent'
+  | 'podium';
 
 export interface Prop extends Rect {
   kind: PropKind;
@@ -202,6 +203,8 @@ export function layoutMidway(gameIds: readonly string[]): MidwayMap {
   add('quarter-pipe', 1, side, QUARTER_PIPE.length, 6);
   add('stair-rail', 4, side - 1, STAIR_SET.length, STAIR_SET.width);
   add('planter', 6, side + 5);
+  // On the grass between the booths and the pool, a skate contest podium.
+  add('podium', 17, side + 1, 1, PODIUM_BLOCKS.length);
   // To the right of it, across the path: a second quarter pipe against the
   // left hedge, and a grind box with three skaters riding it.
   add('quarter-pipe', 1, 1, QUARTER_PIPE.length, 4, 1);
@@ -1483,6 +1486,40 @@ export function poolSkaterAt(t: number, trick: SkateTrick): SkaterPose {
   if (time < POOL_RIDE) return ride(right, left, -1);
   time -= POOL_RIDE;
   return pop(left, time < POOL_AIR / 2 ? -1 : 1);
+}
+
+/**
+ * The skate contest podium's blocks, one tile each in a row along y from the
+ * back: third place, first in the middle, then second, so on screen second
+ * place stands on the winner's left and third on their right. Heights are in
+ * pixels.
+ */
+export const PODIUM_BLOCKS = [
+  { place: 3, height: 10 },
+  { place: 1, height: 26 },
+  { place: 2, height: 17 },
+] as const;
+
+/** Seconds the winner takes to push their board up over their head and back. */
+export const PODIUM_PUMP = 0.9;
+/** Seconds a drop of champagne takes to fly from a bottle onto the winner. */
+export const SPRAY_FLIGHT = 0.5;
+/** How many drops of champagne are in the air from each bottle at once. */
+export const SPRAY_DROPS = 6;
+
+/** How high the winner holds their board `t` seconds in: 0 just over their head, 1 at full stretch. */
+export function podiumLiftAt(t: number): number {
+  return 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / PODIUM_PUMP);
+}
+
+/**
+ * How far along its arc, from 0 at the bottle to 1 on the winner, each drop
+ * of champagne is `t` seconds in. The drops are evenly spaced, so the spray
+ * never runs dry.
+ */
+export function sprayDropsAt(t: number): number[] {
+  const along = (((t / SPRAY_FLIGHT) % 1) + 1) % 1;
+  return Array.from({ length: SPRAY_DROPS }, (_, i) => (along + i / SPRAY_DROPS) % 1);
 }
 
 /**
