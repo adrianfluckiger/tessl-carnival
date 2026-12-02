@@ -31,6 +31,12 @@ import {
   PLAYER_SURF_TIMES,
   PLAYER_TRICK_LENGTH,
   playerTrickAt,
+  PODIUM_BLOCKS,
+  PODIUM_PUMP,
+  PODIUM_SKATER,
+  podiumLiftAt,
+  podiumPose,
+  type PodiumPt,
   POOL_AIR,
   POOL_LANES,
   POOL_RIDE,
@@ -58,8 +64,14 @@ import {
   SKATE_POOL,
   SKATE_BRANDS,
   skaterAt,
+  SPRAY_DROPS,
+  SPRAY_FLIGHT,
+  sprayArcAt,
+  sprayDropsAt,
   STAIR_SET,
   stairSlopeHeight,
+  TILE_H,
+  TILE_W,
   toScreen,
   toTile,
   trickLength,
@@ -95,7 +107,7 @@ describe('layoutMidway', () => {
     const bottom = Math.max(...course.map((p) => p.y + p.h));
     const right = Math.max(...course.map((p) => p.x + p.w));
     for (const prop of map.props) {
-      if (['billboard', 'skate-pool'].includes(prop.kind)) continue;
+      if (['billboard', 'skate-pool', 'podium'].includes(prop.kind)) continue;
       const level = prop.y < bottom && top < prop.y + prop.h;
       expect(level && prop.x >= right, `${prop.kind} at ${prop.x},${prop.y}`).toBe(false);
     }
@@ -315,6 +327,42 @@ describe('layoutMidway', () => {
           other.y < pool.y + pool.h &&
           pool.y < other.y + other.h;
         expect(overlaps).toBe(false);
+      }
+    }
+  });
+
+  it('puts the skate contest podium on the grass between the stair set and the pool', () => {
+    for (const games of [0, 1, 4, 9, 15]) {
+      const map = layoutMidway(Array.from({ length: games }, (_, i) => `game-${i}`));
+      const podiums = map.props.filter((p) => p.kind === 'podium');
+      expect(podiums).toHaveLength(1);
+      const podium = podiums[0];
+      expect(podium.w * podium.h).toBe(PODIUM_BLOCKS.length);
+      const stairs = map.props.find((p) => p.kind === 'stair-rail')!;
+      const pool = map.props.find((p) => p.kind === 'skate-pool')!;
+      // Across from the stair set, level with it and the pool.
+      expect(podium.x).toBeGreaterThanOrEqual(stairs.x + stairs.w);
+      expect(podium.x + podium.w).toBeLessThanOrEqual(pool.x);
+      expect(podium.y).toBeGreaterThanOrEqual(Math.min(stairs.y, pool.y));
+      expect(podium.y + podium.h).toBeLessThanOrEqual(
+        Math.max(stairs.y + stairs.h, pool.y + pool.h),
+      );
+      // Clear of the avenue, on grass, and blocked.
+      expect(podium.x >= map.avenueX + 2 || podium.x + podium.w <= map.avenueX).toBe(true);
+      for (let y = podium.y; y < podium.y + podium.h; y++) {
+        for (let x = podium.x; x < podium.x + podium.w; x++) {
+          expect(map.ground[y * map.width + x], `${games} games: ${x},${y}`).toBe('grass');
+          expect(isBlocked(map, x, y)).toBe(true);
+        }
+      }
+      for (const other of [...map.props, ...map.booths]) {
+        if (other === podium) continue;
+        const overlaps =
+          other.x < podium.x + podium.w &&
+          podium.x < other.x + other.w &&
+          other.y < podium.y + podium.h &&
+          podium.y < other.y + other.h;
+        expect(overlaps, `${games} games: ${other.x},${other.y}`).toBe(false);
       }
     }
   });
@@ -1484,6 +1532,173 @@ describe('crowd surfing at the punk concert', () => {
       if (feature.kind === 'crowd') continue;
       expect(feature.near).toBeUndefined();
       expect(feature.tricks).toHaveLength(3);
+    }
+  });
+});
+
+describe('the skate contest podium', () => {
+  it('stands second, first and third from left to right on screen, the winner highest', () => {
+    // Blocks run along y from the back, and +y runs down-left on screen.
+    expect(PODIUM_BLOCKS.map((block) => block.place)).toEqual([3, 1, 2]);
+    const height = (place: number) => PODIUM_BLOCKS.find((b) => b.place === place)!.height;
+    expect(height(1)).toBeGreaterThan(height(2));
+    expect(height(2)).toBeGreaterThan(height(3));
+    expect(height(3)).toBeGreaterThan(0);
+  });
+
+  it("pumps the winner's board up and back down, over and over", () => {
+    expect(podiumLiftAt(0)).toBeCloseTo(0);
+    expect(podiumLiftAt(PODIUM_PUMP / 2)).toBeCloseTo(1);
+    for (let t = 0; t < 3 * PODIUM_PUMP; t += 0.01) {
+      const lift = podiumLiftAt(t);
+      expect(lift).toBeGreaterThanOrEqual(0);
+      expect(lift).toBeLessThanOrEqual(1);
+      expect(Math.abs(podiumLiftAt(t + 0.01) - lift)).toBeLessThan(0.05);
+      expect(podiumLiftAt(t + PODIUM_PUMP)).toBeCloseTo(lift);
+    }
+  });
+
+  it('keeps champagne flying from each bottle onto the winner', () => {
+    for (let t = 0; t < 3 * SPRAY_FLIGHT; t += 0.01) {
+      const drops = sprayDropsAt(t);
+      expect(drops).toHaveLength(SPRAY_DROPS);
+      for (const s of drops) {
+        expect(s).toBeGreaterThanOrEqual(0);
+        expect(s).toBeLessThan(1);
+      }
+      // Always one drop near the bottle and one near the winner.
+      expect(Math.min(...drops)).toBeLessThan(1 / SPRAY_DROPS + 1e-9);
+      expect(Math.max(...drops)).toBeGreaterThan(1 - 1 / SPRAY_DROPS - 1e-9);
+    }
+    // Each drop flies forward from the bottle.
+    const [first] = sprayDropsAt(0.1);
+    expect(sprayDropsAt(0.11)[0]).toBeGreaterThan(first);
+  });
+
+  // The pose is what `podium` in render.ts draws, from the winner's feet.
+  const dist = (a: PodiumPt, b: PodiumPt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const place = (t: number, n: number) => podiumPose(t).find((skater) => skater.place === n)!;
+  const ARM = 16;
+
+  it('stands each skater on their own block, second left of the winner and third right', () => {
+    const [back, middle, front] = podiumPose(0);
+    expect(middle.place).toBe(1);
+    expect(middle.feet).toEqual([0, 0]);
+    // A tile along y is half a tile across and down on screen, less the block heights.
+    expect(back.feet[0]).toBeCloseTo(TILE_W / 2);
+    expect(front.feet[0]).toBeCloseTo(-TILE_W / 2);
+    expect(back.feet[1]).toBeCloseTo(
+      -TILE_H / 2 + PODIUM_BLOCKS[1].height - PODIUM_BLOCKS[0].height,
+    );
+    expect(front.feet[1]).toBeCloseTo(
+      TILE_H / 2 + PODIUM_BLOCKS[1].height - PODIUM_BLOCKS[2].height,
+    );
+    expect(place(0, 2).feet[0]).toBeLessThan(0);
+    expect(place(0, 3).feet[0]).toBeGreaterThan(0);
+  });
+
+  it("keeps the winner's board flat over their head, in both hands, all through the pump", () => {
+    const low = place(0, 1).board.centre[1];
+    const high = place(PODIUM_PUMP / 2, 1).board.centre[1];
+    expect(low - high).toBeCloseTo(3.5);
+    let last = low;
+    for (let t = 0; t < 3 * PODIUM_PUMP; t += 0.01) {
+      const { feet, hands, board } = place(t, 1);
+      expect(board.axis).toEqual([1, 0]);
+      expect(board.flip).toBe(0);
+      // Centred between the hands, long enough to reach both, and just above them.
+      expect(board.centre[0]).toBeCloseTo((hands[0][0] + hands[1][0]) / 2);
+      for (const [side, hand] of hands.entries()) {
+        expect(Math.abs(hand[0] - board.centre[0])).toBeLessThan(7);
+        expect(board.centre[1]).toBeLessThan(hand[1]);
+        expect(hand[1] - board.centre[1]).toBeLessThan(3);
+        const shoulder: PodiumPt = [
+          feet[0] + (side === 0 ? -1 : 1) * PODIUM_SKATER.shoulderWidth,
+          feet[1] - PODIUM_SKATER.shoulder + 1,
+        ];
+        expect(dist(hand, shoulder)).toBeLessThanOrEqual(ARM);
+        // Over the head, not in front of the face.
+        expect(hand[1]).toBeLessThan(feet[1] - PODIUM_SKATER.helmetTop);
+      }
+      // The deck clears the helmet at the bottom of the pump.
+      expect(board.centre[1] + 0.5).toBeLessThan(feet[1] - PODIUM_SKATER.helmetTop);
+      expect(Math.abs(board.centre[1] - last)).toBeLessThan(0.2);
+      last = board.centre[1];
+    }
+  });
+
+  it('has second and third hold a board on the outside and a bottle pointed at the winner', () => {
+    for (let t = 0; t < 2; t += 0.01) {
+      for (const n of [2, 3]) {
+        const { feet, dir, hands, board, bottle } = place(t, n);
+        expect(dir).toBe(Math.sign(-feet[0]));
+        const [boardHand, bottleHand] = dir > 0 ? hands : [hands[1], hands[0]];
+        expect(Math.sign(boardHand[0] - feet[0])).toBe(-dir);
+        expect(Math.sign(bottleHand[0] - feet[0])).toBe(dir);
+        for (const [side, hand] of hands.entries()) {
+          const shoulder: PodiumPt = [
+            feet[0] + (side === 0 ? -1 : 1) * PODIUM_SKATER.shoulderWidth,
+            feet[1] - PODIUM_SKATER.shoulder + 1,
+          ];
+          expect(dist(hand, shoulder)).toBeLessThanOrEqual(ARM);
+        }
+        // The board hangs from its hand, and the bottle sits in the other,
+        // its neck pointing up and towards the winner.
+        expect(dist(board.centre, boardHand)).toBeLessThan(3);
+        expect(dist(bottle!.base, bottleHand)).toBeLessThan(3);
+        expect(dist(bottle!.neck, bottleHand)).toBeLessThan(4);
+        expect(bottle!.mouth[1]).toBeLessThan(bottle!.base[1]);
+        expect(Math.sign(bottle!.mouth[0] - bottle!.base[0])).toBe(dir);
+      }
+    }
+  });
+
+  it('arcs the champagne from each bottle onto the winner, round and round', () => {
+    for (const n of [2, 3]) {
+      const { mouth } = place(0, n).bottle!;
+      const { target } = place(0, n).spray!;
+      expect(sprayArcAt(mouth, target, 0)).toEqual(mouth);
+      expect(sprayArcAt(mouth, target, 1)[0]).toBeCloseTo(target[0]);
+      expect(sprayArcAt(mouth, target, 1)[1]).toBeCloseTo(target[1]);
+      // It lands on the winner's body, on the side facing the bottle, and
+      // rises above the mouth on the way.
+      const winner = place(0, 1).feet;
+      expect(Math.abs(target[0] - winner[0])).toBeLessThanOrEqual(PODIUM_SKATER.shoulderWidth);
+      expect(Math.sign(target[0] - winner[0])).toBe(Math.sign(mouth[0] - winner[0]));
+      expect(target[1]).toBeGreaterThan(winner[1] - PODIUM_SKATER.helmetTop);
+      expect(target[1]).toBeLessThan(winner[1] - PODIUM_SKATER.hip);
+      expect(sprayArcAt(mouth, target, 0.3)[1]).toBeLessThan(mouth[1]);
+
+      // How far a drop is from each end when it's one gap between drops away.
+      const nearMouth = dist(sprayArcAt(mouth, target, 1 / SPRAY_DROPS), mouth) + 0.71;
+      const nearTarget = dist(sprayArcAt(mouth, target, 1 - 1 / SPRAY_DROPS), target) + 0.71;
+      let last = place(0, n).spray!.drops;
+      for (let t = 0.01; t < 3 * SPRAY_FLIGHT; t += 0.01) {
+        const { spray, bottle } = place(t, n);
+        expect(bottle!.mouth).toEqual(mouth);
+        expect(spray!.target).toEqual(target);
+        const drops = spray!.drops;
+        expect(drops).toHaveLength(SPRAY_DROPS);
+        for (const [i, drop] of drops.entries()) {
+          // Each drop is on the arc, wobbling at most 0.7 px off it.
+          expect(dist(drop.at, sprayArcAt(mouth, target, drop.s))).toBeLessThanOrEqual(0.71);
+          // Between the bottle and the winner across the screen.
+          expect(drop.at[0]).toBeGreaterThanOrEqual(Math.min(mouth[0], target[0]) - 1e-9);
+          expect(drop.at[0]).toBeLessThanOrEqual(Math.max(mouth[0], target[0]) + 1e-9);
+          // It flies on towards the winner, or wraps from the winner back to the bottle.
+          const before = last[i];
+          if (drop.s >= before.s) {
+            expect(drop.s - before.s).toBeLessThan(0.05);
+          } else {
+            expect(dist(before.at, target)).toBeLessThan(nearTarget);
+            expect(dist(drop.at, mouth)).toBeLessThan(nearMouth);
+          }
+        }
+        // The stream always reaches from the bottle to the winner.
+        expect(Math.min(...drops.map((d) => dist(d.at, mouth)))).toBeLessThan(nearMouth);
+        expect(Math.min(...drops.map((d) => dist(d.at, target)))).toBeLessThan(nearTarget);
+        last = drops;
+      }
     }
   });
 });

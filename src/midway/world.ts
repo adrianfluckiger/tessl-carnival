@@ -53,7 +53,8 @@ export type PropKind =
   | 'skate-pool'
   | 'stage'
   | 'billboard'
-  | 'brand-tent';
+  | 'brand-tent'
+  | 'podium';
 
 export interface Prop extends Rect {
   kind: PropKind;
@@ -202,6 +203,8 @@ export function layoutMidway(gameIds: readonly string[]): MidwayMap {
   add('quarter-pipe', 1, side, QUARTER_PIPE.length, 6);
   add('stair-rail', 4, side - 1, STAIR_SET.length, STAIR_SET.width);
   add('planter', 6, side + 5);
+  // On the grass between the booths and the pool, a skate contest podium.
+  add('podium', 17, side + 1, 1, PODIUM_BLOCKS.length);
   // To the right of it, across the path: a second quarter pipe against the
   // left hedge, and a grind box with three skaters riding it.
   add('quarter-pipe', 1, 1, QUARTER_PIPE.length, 4, 1);
@@ -1483,6 +1486,144 @@ export function poolSkaterAt(t: number, trick: SkateTrick): SkaterPose {
   if (time < POOL_RIDE) return ride(right, left, -1);
   time -= POOL_RIDE;
   return pop(left, time < POOL_AIR / 2 ? -1 : 1);
+}
+
+/**
+ * The skate contest podium's blocks, one tile each in a row along y from the
+ * back: third place, first in the middle, then second, so on screen second
+ * place stands on the winner's left and third on their right. Heights are in
+ * pixels.
+ */
+export const PODIUM_BLOCKS = [
+  { place: 3, height: 10 },
+  { place: 1, height: 26 },
+  { place: 2, height: 17 },
+] as const;
+
+/** Seconds the winner takes to push their board up over their head and back. */
+export const PODIUM_PUMP = 0.9;
+/** Seconds a drop of champagne takes to fly from a bottle onto the winner. */
+export const SPRAY_FLIGHT = 0.5;
+/** How many drops of champagne are in the air from each bottle at once. */
+export const SPRAY_DROPS = 6;
+
+/** How high the winner holds their board `t` seconds in: 0 just over their head, 1 at full stretch. */
+export function podiumLiftAt(t: number): number {
+  return 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / PODIUM_PUMP);
+}
+
+/**
+ * How far along its arc, from 0 at the bottle to 1 on the winner, each drop
+ * of champagne is `t` seconds in. The drops are evenly spaced, so the spray
+ * never runs dry.
+ */
+export function sprayDropsAt(t: number): number[] {
+  const along = (((t / SPRAY_FLIGHT) % 1) + 1) % 1;
+  return Array.from({ length: SPRAY_DROPS }, (_, i) => (along + i / SPRAY_DROPS) % 1);
+}
+
+/** A point on screen, in pixels from the podium winner's feet. */
+export type PodiumPt = readonly [number, number];
+
+/**
+ * How a podium skater is built, in pixels up from their feet: the shoulders
+ * stand `shoulderWidth` either side of the middle, and the helmet's top is
+ * `helmetTop` up.
+ */
+export const PODIUM_SKATER = {
+  hip: 8,
+  shoulder: 16,
+  shoulderWidth: 3.5,
+  head: 21.5,
+  helmetTop: 26.4,
+};
+
+/** A skateboard as drawn: its middle, the way it points, and how far it's tipped. */
+export interface PodiumBoard {
+  centre: PodiumPt;
+  axis: PodiumPt;
+  flip: number;
+}
+
+/** A drop of champagne: where it is, and how far along its arc, from 0 to 1. */
+export interface PodiumDrop {
+  at: PodiumPt;
+  s: number;
+}
+
+/** One podium skater `t` seconds in, everything on screen from the winner's feet. */
+export interface PodiumSkater {
+  place: 1 | 2 | 3;
+  feet: PodiumPt;
+  /** Which way they face on screen: towards the winner, or 0 for the winner. */
+  dir: number;
+  /** The left hand, then the right. */
+  hands: readonly [PodiumPt, PodiumPt];
+  board: PodiumBoard;
+  /** Second and third place's champagne: the bottle from base to mouth, and its spray. */
+  bottle?: { base: PodiumPt; neck: PodiumPt; mouth: PodiumPt };
+  spray?: { target: PodiumPt; drops: PodiumDrop[] };
+}
+
+/** The point `s` of the way along a champagne arc from a bottle's mouth onto the winner. */
+export function sprayArcAt(mouth: PodiumPt, target: PodiumPt, s: number): PodiumPt {
+  const control: PodiumPt = [
+    mouth[0] + (target[0] - mouth[0]) * 0.3,
+    Math.min(mouth[1], target[1]) - 8,
+  ];
+  const bend = (a: number, b: number, c: number) =>
+    (1 - s) * (1 - s) * a + 2 * (1 - s) * s * b + s * s * c;
+  return [bend(mouth[0], control[0], target[0]), bend(mouth[1], control[1], target[1])];
+}
+
+/**
+ * The podium's skaters `t` seconds in, in `PODIUM_BLOCKS` order: the winner
+ * pumping their board flat over their head with both hands, and second and
+ * third each holding a board in the hand away from the winner and a bottle in
+ * the other, spraying champagne onto the winner.
+ */
+export function podiumPose(t: number): PodiumSkater[] {
+  const winner = PODIUM_BLOCKS.findIndex((block) => block.place === 1);
+  const ground = (i: number) => toScreen(0.5, i + 0.5);
+  const feet = PODIUM_BLOCKS.map((block, i): PodiumPt => [
+    ground(i).x - ground(winner).x,
+    ground(i).y - ground(winner).y - block.height + PODIUM_BLOCKS[winner].height,
+  ]);
+  return PODIUM_BLOCKS.map((block, i) => {
+    const [fx, fy] = feet[i];
+    if (block.place === 1) {
+      const reach = fy - 26.5 - 3.5 * podiumLiftAt(t);
+      return {
+        place: block.place,
+        feet: feet[i],
+        dir: 0,
+        hands: [
+          [fx - 5.5, reach],
+          [fx + 5.5, reach],
+        ],
+        board: { centre: [fx, reach - 2], axis: [1, 0], flip: 0 },
+      };
+    }
+    const dir = Math.sign(-fx);
+    const hand = (dx: number, dy: number): PodiumPt => [fx + dir * dx, fy + dy];
+    const bottle = hand(5.5, -19);
+    const board = hand(-5, -9);
+    const mouth = hand(7.5, -25);
+    const target: PodiumPt = [-dir * PODIUM_SKATER.shoulderWidth, -PODIUM_SKATER.shoulder];
+    const drops = sprayDropsAt(t + i * 0.37).map((s, n) => {
+      const [x, y] = sprayArcAt(mouth, target, s);
+      return { at: [x, y + ((n % 3) - 1) * 0.7] as PodiumPt, s };
+    });
+    return {
+      place: block.place,
+      feet: feet[i],
+      dir,
+      hands: dir > 0 ? [board, bottle] : [bottle, board],
+      board: { centre: hand(-6.5, -7), axis: [0, 1], flip: dir > 0 ? 1.2 : Math.PI - 1.2 },
+      bottle: { base: hand(4.5, -16.5), neck: hand(6.5, -22), mouth },
+      spray: { target, drops },
+    };
+  });
 }
 
 /**

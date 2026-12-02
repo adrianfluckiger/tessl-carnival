@@ -65,6 +65,10 @@ export const palette = {
   nbGrey: '#9a9ea3',
   nbGreyShade: '#787c81',
 
+  // The skate contest podium's champagne.
+  bottle: '#2f6b3a',
+  champagne: '#f7e7a1',
+
   skins: ['#f1c27d', '#c68642', '#8d5524', '#e0ac69', '#ffdbac'],
   hairs: ['#3b2219', '#1b1035', '#a55728', '#e6c35c', '#6b4429'],
   shirts: [colors.water, '#7bd389', '#b48ee0', colors.danger, '#2b8ccc', colors.stripeB],

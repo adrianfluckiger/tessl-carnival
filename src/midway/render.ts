@@ -16,6 +16,11 @@ import {
   poolHeight,
   poolSkaterAt,
   playerTrickAt,
+  PODIUM_BLOCKS,
+  PODIUM_SKATER,
+  podiumPose,
+  type PodiumPt,
+  type PodiumSkater,
   PUNK_BEAT,
   QUARTER_PIPE,
   quarterPipeHeight,
@@ -2201,6 +2206,127 @@ function skatePool(ctx: Ctx, prop: Prop, t: number) {
   ctx.restore();
 }
 
+/**
+ * A podium skater, drawn like `skater` standing still, shaped by
+ * `PODIUM_SKATER`, with their hands and board where `podiumPose` puts them,
+ * from `origin`. `hold` draws what else they hold, under their hands.
+ */
+function standingSkater(
+  ctx: Ctx,
+  origin: Pt,
+  pose: PodiumSkater,
+  look: SkaterLook,
+  hold: () => void,
+) {
+  const shift = (p: PodiumPt): Pt => [origin[0] + p[0], origin[1] + p[1]];
+  const [x, y] = shift(pose.feet);
+  oval(ctx, x, y, 5, 2, palette.shadow);
+  const hip = y - PODIUM_SKATER.hip;
+  const shoulder = y - PODIUM_SKATER.shoulder;
+  for (const side of [-1, 1]) {
+    stroke(
+      ctx,
+      [
+        [x + side * 1.4, hip],
+        [x + side * 2.6, (hip + y) / 2],
+        [x + side * 3.2, y],
+      ],
+      look.pants,
+      2.6,
+    );
+  }
+  ctx.fillStyle = look.shirt;
+  ctx.beginPath();
+  ctx.roundRect(x - 3.5, shoulder - 1.5, 7, 9.5, 3);
+  ctx.fill();
+  const head = y - PODIUM_SKATER.head;
+  oval(ctx, x, head, 4, 4, look.skin);
+  ctx.fillStyle = look.helmet;
+  ctx.beginPath();
+  ctx.arc(x, head - 0.5, PODIUM_SKATER.helmetTop - PODIUM_SKATER.head - 0.5, Math.PI, Math.PI * 2);
+  ctx.fill();
+  oval(ctx, x - 1.5 + pose.dir, head + 0.2, 0.6, 0.7, palette.ink);
+  oval(ctx, x + 1.5 + pose.dir, head + 0.2, 0.6, 0.7, palette.ink);
+  skateboard(ctx, shift(pose.board.centre), pose.board.axis, pose.board.flip, 0);
+  hold();
+  pose.hands.forEach((hand, i) => {
+    const side = i === 0 ? -1 : 1;
+    stroke(
+      ctx,
+      [[x + side * PODIUM_SKATER.shoulderWidth, shoulder + 1], shift(hand)],
+      look.skin,
+      2,
+    );
+  });
+}
+
+/** The skaters on the podium, by place: gold, silver and bronze helmets. */
+const PODIUM_SKATERS: Record<1 | 2 | 3, SkaterLook> = {
+  1: {
+    skin: palette.skins[0],
+    shirt: palette.shirts[3],
+    pants: palette.pants[0],
+    helmet: palette.gold,
+  },
+  2: {
+    skin: palette.skins[2],
+    shirt: palette.shirts[4],
+    pants: palette.pants[1],
+    helmet: palette.metal,
+  },
+  3: {
+    skin: palette.skins[3],
+    shirt: palette.shirts[1],
+    pants: palette.pants[2],
+    helmet: palette.woodLight,
+  },
+};
+
+/**
+ * The skate contest podium: three blocks marked 1, 2 and 3, the winner on
+ * the top one pumping their skateboard over their head, and second and third
+ * place either side holding their boards and spraying champagne over them.
+ */
+function podium(ctx: Ctx, prop: Prop, t: number) {
+  const x0 = prop.x + 0.1;
+  const x1 = prop.x + 0.9;
+  poly(ctx, rectPoints({ x: x0 + 0.15, y: prop.y + 0.15, w: x1 - x0, h: prop.h }), palette.shadow);
+  const first = PODIUM_BLOCKS.findIndex((block) => block.place === 1);
+  const origin = at(prop.x + 0.5, prop.y + first + 0.5, PODIUM_BLOCKS[first].height);
+  const shift = (p: PodiumPt): Pt => [origin[0] + p[0], origin[1] + p[1]];
+  const skaters = podiumPose(t);
+
+  PODIUM_BLOCKS.forEach((block, i) => {
+    const y = prop.y + i;
+    box(ctx, x0, y, x1 - x0, 1, 0, block.height, palette.white, palette.creamShade, palette.cream);
+    // The place, on the side facing down-right.
+    const face = at(x1, y + 0.5, block.height / 2);
+    ctx.save();
+    ctx.transform(0.894, -0.447, 0, 1, face[0], face[1]);
+    fittedText(ctx, String(block.place), 0, 0, 10, block.height * 0.7, palette.red);
+    ctx.restore();
+
+    const pose = skaters[i];
+    standingSkater(ctx, origin, pose, PODIUM_SKATERS[block.place], () => {
+      if (!pose.bottle) return;
+      const { base, neck, mouth } = pose.bottle;
+      stroke(ctx, [shift(base), shift(neck)], palette.bottle, 2.8);
+      stroke(ctx, [shift(neck), shift(mouth)], palette.bottle, 1.4);
+      const [mx, my] = shift(mouth);
+      oval(ctx, mx, my, 0.9, 0.9, palette.gold);
+    });
+  });
+
+  // The champagne, arcing up out of each bottle and down onto the winner.
+  for (const { spray } of skaters) {
+    spray?.drops.forEach(({ at: drop, s }, i) => {
+      const [x, y] = shift(drop);
+      const r = lerp(1.1, 0.6, s);
+      oval(ctx, x, y, r, r, i % 2 ? palette.white : palette.champagne);
+    });
+  }
+}
+
 /** How high the stair set's surface is under a point on it, in pixels. */
 function stairSurface(u: number, v: number): number {
   const { deck, stairs, steps, stairWidth, height } = STAIR_SET;
@@ -2765,6 +2891,7 @@ const PROP_HEIGHTS: Record<Prop['kind'], number> = {
   stage: CONCERT_STAGE.height + 70,
   billboard: BILLBOARD_HEIGHT + 40,
   'brand-tent': BRAND_TENT.peak + 10,
+  podium: Math.max(...PODIUM_BLOCKS.map((block) => block.height)) + 40,
 };
 
 /** Roughly the screen box a prop is drawn in. */
@@ -3054,6 +3181,8 @@ export function drawProp(ctx: Ctx, prop: Prop, t: number, trick?: PlayerTrick) {
       return billboard(ctx, prop, t);
     case 'brand-tent':
       return brandTent(ctx, prop);
+    case 'podium':
+      return podium(ctx, prop, t);
   }
 }
 
