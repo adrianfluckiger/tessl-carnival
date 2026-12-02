@@ -17,8 +17,10 @@ import {
   poolSkaterAt,
   playerTrickAt,
   PODIUM_BLOCKS,
-  podiumLiftAt,
-  sprayDropsAt,
+  PODIUM_SKATER,
+  podiumPose,
+  type PodiumPt,
+  type PodiumSkater,
   PUNK_BEAT,
   QUARTER_PIPE,
   quarterPipeHeight,
@@ -2205,22 +2207,22 @@ function skatePool(ctx: Ctx, prop: Prop, t: number) {
 }
 
 /**
- * A skater standing still, drawn like `skater` with their feet at `feet`.
- * Each hand, left then right, is where it is given from the feet, and `hold`
- * draws what they hold, under their hands.
+ * A podium skater, drawn like `skater` standing still, shaped by
+ * `PODIUM_SKATER`, with their hands and board where `podiumPose` puts them,
+ * from `origin`. `hold` draws what else they hold, under their hands.
  */
 function standingSkater(
   ctx: Ctx,
-  feet: Pt,
+  origin: Pt,
+  pose: PodiumSkater,
   look: SkaterLook,
-  hands: readonly [Pt, Pt],
-  dir: number,
   hold: () => void,
 ) {
-  const [x, y] = feet;
+  const shift = (p: PodiumPt): Pt => [origin[0] + p[0], origin[1] + p[1]];
+  const [x, y] = shift(pose.feet);
   oval(ctx, x, y, 5, 2, palette.shadow);
-  const hip = y - 8;
-  const shoulder = hip - 8;
+  const hip = y - PODIUM_SKATER.hip;
+  const shoulder = y - PODIUM_SKATER.shoulder;
   for (const side of [-1, 1]) {
     stroke(
       ctx,
@@ -2237,23 +2239,21 @@ function standingSkater(
   ctx.beginPath();
   ctx.roundRect(x - 3.5, shoulder - 1.5, 7, 9.5, 3);
   ctx.fill();
-  const head = shoulder - 5.5;
+  const head = y - PODIUM_SKATER.head;
   oval(ctx, x, head, 4, 4, look.skin);
   ctx.fillStyle = look.helmet;
   ctx.beginPath();
-  ctx.arc(x, head - 0.5, 4.4, Math.PI, Math.PI * 2);
+  ctx.arc(x, head - 0.5, PODIUM_SKATER.helmetTop - PODIUM_SKATER.head - 0.5, Math.PI, Math.PI * 2);
   ctx.fill();
-  oval(ctx, x - 1.5 + dir, head + 0.2, 0.6, 0.7, palette.ink);
-  oval(ctx, x + 1.5 + dir, head + 0.2, 0.6, 0.7, palette.ink);
+  oval(ctx, x - 1.5 + pose.dir, head + 0.2, 0.6, 0.7, palette.ink);
+  oval(ctx, x + 1.5 + pose.dir, head + 0.2, 0.6, 0.7, palette.ink);
+  skateboard(ctx, shift(pose.board.centre), pose.board.axis, pose.board.flip, 0);
   hold();
-  hands.forEach((hand, i) => {
+  pose.hands.forEach((hand, i) => {
     const side = i === 0 ? -1 : 1;
     stroke(
       ctx,
-      [
-        [x + side * 3.5, shoulder + 1],
-        [x + hand[0], y + hand[1]],
-      ],
+      [[x + side * PODIUM_SKATER.shoulderWidth, shoulder + 1], shift(hand)],
       look.skin,
       2,
     );
@@ -2291,9 +2291,10 @@ function podium(ctx: Ctx, prop: Prop, t: number) {
   const x0 = prop.x + 0.1;
   const x1 = prop.x + 0.9;
   poly(ctx, rectPoints({ x: x0 + 0.15, y: prop.y + 0.15, w: x1 - x0, h: prop.h }), palette.shadow);
-  const feet = PODIUM_BLOCKS.map((block, i) => at(prop.x + 0.5, prop.y + i + 0.5, block.height));
-  const winner = feet[PODIUM_BLOCKS.findIndex((block) => block.place === 1)];
-  const sprays: { mouth: Pt; target: Pt; phase: number }[] = [];
+  const first = PODIUM_BLOCKS.findIndex((block) => block.place === 1);
+  const origin = at(prop.x + 0.5, prop.y + first + 0.5, PODIUM_BLOCKS[first].height);
+  const shift = (p: PodiumPt): Pt => [origin[0] + p[0], origin[1] + p[1]];
+  const skaters = podiumPose(t);
 
   PODIUM_BLOCKS.forEach((block, i) => {
     const y = prop.y + i;
@@ -2305,49 +2306,23 @@ function podium(ctx: Ctx, prop: Prop, t: number) {
     fittedText(ctx, String(block.place), 0, 0, 10, block.height * 0.7, palette.red);
     ctx.restore();
 
-    const look = PODIUM_SKATERS[block.place];
-    const [fx, fy] = feet[i];
-    if (block.place === 1) {
-      // Both hands up, holding the board flat over their head.
-      const lift = podiumLiftAt(t);
-      const reach = lerp(-26.5, -30, lift);
-      standingSkater(
-        ctx,
-        feet[i],
-        look,
-        [
-          [-5.5, reach],
-          [5.5, reach],
-        ],
-        0,
-        () => skateboard(ctx, [fx, fy + reach - 2], [1, 0], 0, 0),
-      );
-      return;
-    }
-    // The board hangs from the hand away from the winner, and the bottle in
-    // the other points up at them.
-    const dir = Math.sign(winner[0] - fx);
-    const bottle: Pt = [dir * 5.5, -19];
-    const board: Pt = [-dir * 5, -9];
-    const hand = (p: Pt, dx: number, dy: number): Pt => [fx + p[0] + dir * dx, fy + p[1] + dy];
-    const mouth = hand(bottle, 2, -6);
-    standingSkater(ctx, feet[i], look, dir > 0 ? [board, bottle] : [bottle, board], dir, () => {
-      skateboard(ctx, hand(board, -1.5, 2), [0, 1], dir > 0 ? 1.2 : Math.PI - 1.2, 0);
-      stroke(ctx, [hand(bottle, -1, 2.5), hand(bottle, 1, -3)], palette.bottle, 2.8);
-      stroke(ctx, [hand(bottle, 1, -3), mouth], palette.bottle, 1.4);
-      oval(ctx, mouth[0], mouth[1], 0.9, 0.9, palette.gold);
+    const pose = skaters[i];
+    standingSkater(ctx, origin, pose, PODIUM_SKATERS[block.place], () => {
+      if (!pose.bottle) return;
+      const { base, neck, mouth } = pose.bottle;
+      stroke(ctx, [shift(base), shift(neck)], palette.bottle, 2.8);
+      stroke(ctx, [shift(neck), shift(mouth)], palette.bottle, 1.4);
+      const [mx, my] = shift(mouth);
+      oval(ctx, mx, my, 0.9, 0.9, palette.gold);
     });
-    sprays.push({ mouth, target: [winner[0] - dir * 3.5, winner[1] - 16], phase: i * 0.37 });
   });
 
   // The champagne, arcing up out of each bottle and down onto the winner.
-  for (const { mouth, target, phase } of sprays) {
-    const control: Pt = [lerp(mouth[0], target[0], 0.3), Math.min(mouth[1], target[1]) - 8];
-    sprayDropsAt(t + phase).forEach((s, i) => {
-      const x = lerp(lerp(mouth[0], control[0], s), lerp(control[0], target[0], s), s);
-      const y = lerp(lerp(mouth[1], control[1], s), lerp(control[1], target[1], s), s);
+  for (const { spray } of skaters) {
+    spray?.drops.forEach(({ at: drop, s }, i) => {
+      const [x, y] = shift(drop);
       const r = lerp(1.1, 0.6, s);
-      oval(ctx, x, y + ((i % 3) - 1) * 0.7, r, r, i % 2 ? palette.white : palette.champagne);
+      oval(ctx, x, y, r, r, i % 2 ? palette.white : palette.champagne);
     });
   }
 }

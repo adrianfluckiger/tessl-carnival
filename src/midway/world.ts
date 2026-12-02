@@ -1522,6 +1522,110 @@ export function sprayDropsAt(t: number): number[] {
   return Array.from({ length: SPRAY_DROPS }, (_, i) => (along + i / SPRAY_DROPS) % 1);
 }
 
+/** A point on screen, in pixels from the podium winner's feet. */
+export type PodiumPt = readonly [number, number];
+
+/**
+ * How a podium skater is built, in pixels up from their feet: the shoulders
+ * stand `shoulderWidth` either side of the middle, and the helmet's top is
+ * `helmetTop` up.
+ */
+export const PODIUM_SKATER = {
+  hip: 8,
+  shoulder: 16,
+  shoulderWidth: 3.5,
+  head: 21.5,
+  helmetTop: 26.4,
+};
+
+/** A skateboard as drawn: its middle, the way it points, and how far it's tipped. */
+export interface PodiumBoard {
+  centre: PodiumPt;
+  axis: PodiumPt;
+  flip: number;
+}
+
+/** A drop of champagne: where it is, and how far along its arc, from 0 to 1. */
+export interface PodiumDrop {
+  at: PodiumPt;
+  s: number;
+}
+
+/** One podium skater `t` seconds in, everything on screen from the winner's feet. */
+export interface PodiumSkater {
+  place: 1 | 2 | 3;
+  feet: PodiumPt;
+  /** Which way they face on screen: towards the winner, or 0 for the winner. */
+  dir: number;
+  /** The left hand, then the right. */
+  hands: readonly [PodiumPt, PodiumPt];
+  board: PodiumBoard;
+  /** Second and third place's champagne: the bottle from base to mouth, and its spray. */
+  bottle?: { base: PodiumPt; neck: PodiumPt; mouth: PodiumPt };
+  spray?: { target: PodiumPt; drops: PodiumDrop[] };
+}
+
+/** The point `s` of the way along a champagne arc from a bottle's mouth onto the winner. */
+export function sprayArcAt(mouth: PodiumPt, target: PodiumPt, s: number): PodiumPt {
+  const control: PodiumPt = [
+    mouth[0] + (target[0] - mouth[0]) * 0.3,
+    Math.min(mouth[1], target[1]) - 8,
+  ];
+  const bend = (a: number, b: number, c: number) =>
+    (1 - s) * (1 - s) * a + 2 * (1 - s) * s * b + s * s * c;
+  return [bend(mouth[0], control[0], target[0]), bend(mouth[1], control[1], target[1])];
+}
+
+/**
+ * The podium's skaters `t` seconds in, in `PODIUM_BLOCKS` order: the winner
+ * pumping their board flat over their head with both hands, and second and
+ * third each holding a board in the hand away from the winner and a bottle in
+ * the other, spraying champagne onto the winner.
+ */
+export function podiumPose(t: number): PodiumSkater[] {
+  const winner = PODIUM_BLOCKS.findIndex((block) => block.place === 1);
+  const ground = (i: number) => toScreen(0.5, i + 0.5);
+  const feet = PODIUM_BLOCKS.map((block, i): PodiumPt => [
+    ground(i).x - ground(winner).x,
+    ground(i).y - ground(winner).y - block.height + PODIUM_BLOCKS[winner].height,
+  ]);
+  return PODIUM_BLOCKS.map((block, i) => {
+    const [fx, fy] = feet[i];
+    if (block.place === 1) {
+      const reach = fy - 26.5 - 3.5 * podiumLiftAt(t);
+      return {
+        place: block.place,
+        feet: feet[i],
+        dir: 0,
+        hands: [
+          [fx - 5.5, reach],
+          [fx + 5.5, reach],
+        ],
+        board: { centre: [fx, reach - 2], axis: [1, 0], flip: 0 },
+      };
+    }
+    const dir = Math.sign(-fx);
+    const hand = (dx: number, dy: number): PodiumPt => [fx + dir * dx, fy + dy];
+    const bottle = hand(5.5, -19);
+    const board = hand(-5, -9);
+    const mouth = hand(7.5, -25);
+    const target: PodiumPt = [-dir * PODIUM_SKATER.shoulderWidth, -PODIUM_SKATER.shoulder];
+    const drops = sprayDropsAt(t + i * 0.37).map((s, n) => {
+      const [x, y] = sprayArcAt(mouth, target, s);
+      return { at: [x, y + ((n % 3) - 1) * 0.7] as PodiumPt, s };
+    });
+    return {
+      place: block.place,
+      feet: feet[i],
+      dir,
+      hands: dir > 0 ? [board, bottle] : [bottle, board],
+      board: { centre: hand(-6.5, -7), axis: [0, 1], flip: dir > 0 ? 1.2 : Math.PI - 1.2 },
+      bottle: { base: hand(4.5, -16.5), neck: hand(6.5, -22), mouth },
+      spray: { target, drops },
+    };
+  });
+}
+
 /**
  * The concert stage by the gate: a deck `depth` tiles deep and `height` pixels
  * tall across the back of its spot, facing the gate, with `crowd` tiles of
