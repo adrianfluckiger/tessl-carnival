@@ -9,3 +9,6 @@ lenses:
   - ref: ./review-lenses/review-carnival-house-rules/SKILL.md
     globs:
       - src/games/**
+  - ref: ./review-lenses/review-midway-trick-paths/SKILL.md
+    globs:
+      - src/midway/**
