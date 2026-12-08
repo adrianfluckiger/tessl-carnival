@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { onHalfpipe } from './render';
 import {
   BOX_LINES,
   BOX_SPEED,
@@ -1008,9 +1009,6 @@ describe('skating the halfpipe by the gate', () => {
   });
 
   it('is drawn on the pipe only over its footprint, never riding the ground beside it', () => {
-    // What `halfpipeRider` in render.ts checks before drawing the rider on the ramp.
-    const onPipe = (pose: { u: number; v: number }, depth: number) =>
-      pose.u >= 0 && pose.u <= length && pose.v >= 0 && pose.v <= depth;
     const busy = layoutMidway(['a', 'b', 'c', 'd']);
     const busyFeatures = skateFeatures(busy);
     const busyPipe = busyFeatures.find((f) => f.kind === 'halfpipe')!;
@@ -1031,10 +1029,10 @@ describe('skating the halfpipe by the gate', () => {
         for (let t = 0; t <= PLAYER_HALFPIPE_LENGTH; t += 0.01) {
           const pose = playerTrickAt(startTrick(m, feature, 0, from), t);
           // On the ground in front, u alone would put them on the ramp.
-          if (pose.z === 0 && pose.u >= 0 && pose.u <= length && !onPipe(pose, p.h))
+          if (pose.z === 0 && pose.u >= 0 && pose.u <= length && !onHalfpipe(p, pose))
             besideAlong = true;
           // On the ground, the shadow is never drawn raised onto the ramp.
-          if (pose.z === 0 && onPipe(pose, p.h)) expect(halfpipeHeight(pose.u)).toBe(0);
+          if (pose.z === 0 && onHalfpipe(p, pose)) expect(halfpipeHeight(pose.u)).toBe(0);
         }
         if (from.y > p.y + p.h) expect(besideAlong).toBe(true);
       }
