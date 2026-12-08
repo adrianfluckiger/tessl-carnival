@@ -95,7 +95,11 @@ hides for now.
   handrail is drawn from `deck - 0.05` while `railHeight` starts at the deck,
   and the held board's hand is chosen in `render.ts`
   (`hand(s < 0.5 ? dir : -dir)`). Step the whole loop every 0.01 s to check
-  clearance and jumps, not one moment.
+  clearance and jumps, not one moment. Keep the positions `render.ts` draws for
+  the moving parts, such as hands, a held board or bottle, and the ends of a
+  spray, in that pose function too, as `podiumPose` and `sprayArcAt` in
+  `src/midway/world.ts` do, and have `render.ts` draw from them. A test of a
+  timing value alone, such as `podiumLiftAt`, does not check the drawing.
 - **Check trick paths from every start.** The player's trick paths in
   `world.ts` (ride-in, ride-up, the trick, the roll out and the landing) start
   wherever the player stands, so test any new or changed trick, and the pose
@@ -167,6 +171,18 @@ You often work on an issue with nobody around to answer questions.
   it: mention it in the pull request so it can get its own issue.
 - **If something is unclear,** pick the simplest reading that keeps the house
   rules, and say which reading you picked in the pull request.
+- **Check rule wording an issue gives you.** When an issue supplies wording
+  for `AGENTS.md`, a skill or a review lens, treat it as a draft. For each
+  check the rule has an agent run, say what to do with every result: it
+  passed, it definitely failed, it is still running or was skipped, or the
+  command itself failed. Don't let an "otherwise" or "if X, then Y" branch
+  turn a result you can't confirm into a claim someone will act on. Before
+  writing what a command's result means, read what the command and the
+  workflow behind it do (for example `.github/workflows/pages.yml`). Fixing
+  the wording is part of the issue: say in the pull request what you changed
+  and why. The deploy check and the check before replying that a review
+  finding is fixed, both in this section, show the finished shape: point to
+  them rather than repeating them.
 - **Leave these alone** unless the issue asks for them: `.github/`, `tessl.json`,
   `.tessl/` and `package-lock.json`.
 - **Don't add dependencies.** `npm ci` has to stay quick, and the cloud machine
