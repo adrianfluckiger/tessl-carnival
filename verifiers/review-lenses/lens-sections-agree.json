@@ -1,0 +1,26 @@
+{
+  "name": "Review lens sections agree with each other",
+  "instruction": "A Code Review lens gives reviewers one consistent set of instructions: what it covers (Scope), how to check (Method), what to report (Threshold), what not to report (Do not report) and how to report (Reporting) must not contradict each other.",
+  "relevant_when": "A Code Review lens SKILL.md under review-lenses/ with Scope, Method, Threshold, Do not report or Reporting sections.",
+  "context": "Lens self-contradictions were raised in review on #5, #8 and #61, four threads across three pull requests; fixing one of them took #8 and #11. Judge only whether the lens agrees with itself, never whether a claim it makes about other files is true. General Reporting bullets such as 'State the fix' apply to every kind of finding and are not a contradiction.",
+  "scope": "file",
+  "scope_reason": "Each lens is one self-contained SKILL.md, and every section the rule compares is in it.",
+  "checklist": [
+    {
+      "name": "required-not-excluded",
+      "rule": "No case the lens tells reviewers to report (in Threshold or any 'Report ...' sentence) is also excluded by a 'Do not report' item or described elsewhere in the lens as one to skip."
+    },
+    {
+      "name": "statements-agree",
+      "rule": "Statements in different sections about the same behaviour do not contradict each other. For example, one section saying a case makes a test fail while another says nothing fails is a contradiction. Do not judge whether such a statement is true of other files, only whether the lens agrees with itself."
+    },
+    {
+      "name": "reportable-findings",
+      "rule": "Every kind of finding the Threshold asks for can meet every Reporting bullet that applies to it. If some Reporting bullets apply only to some kinds of finding, the lens says which. General bullets such as 'State the fix' that any finding can meet are not a contradiction."
+    },
+    {
+      "name": "method-produces-references",
+      "rule": "Anything the Threshold or Reporting refers back to (such as 'the same list' or 'the Method's list') is produced by a Method step for every kind of change the Scope covers."
+    }
+  ]
+}

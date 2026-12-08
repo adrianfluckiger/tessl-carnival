@@ -1,0 +1,14 @@
+{
+  "name": "Midway on-prop checks bound both footprint coordinates",
+  "instruction": "In src/midway/render.ts, a check that decides whether a rider's pose is on a prop (and so draws it at the prop's surface height, raises its shadow, or uses a ramp pose) bounds both pose.u and pose.v to that prop's footprint, so a ground approach beside the prop is not drawn as riding it.",
+  "relevant_when": "render.ts code compares a rider pose's u (pose.u) against a prop's length or start/end to choose a surface height, shadow height or ramp pose.",
+  "context": "AGENTS.md, 'The midway', 'Check trick paths from every start': code in render.ts that decides whether the rider is on a prop checks both footprint coordinates (u and v). On #50 (review thread r4710525801), halfpipeRider's onPipe checked only pose.u, so a player riding the ground beside the halfpipe was drawn riding its ramp with a raised shadow.",
+  "scope": "file",
+  "scope_reason": "The on-prop boolean, the pose it reads and the prop bounds it compares against are all in one render.ts function.",
+  "checklist": [
+    {
+      "name": "both-coordinates",
+      "rule": "Every boolean that classifies a rider's pose as on a prop by comparing pose.u with the prop's along-range (such as 0..HALFPIPE.length, 0..prop.w, or GRIND_BOX start..end) also compares pose.v with the prop's cross-range (0..prop.h, or a sub-range such as GRIND_BOX far..near). Pass when the file has no such check. Exception: riders whose cross position is a fixed lane constant rather than pose.v pass, such as the grind-box scenery riders that place v at BOX_LINES[line]."
+    }
+  ]
+}

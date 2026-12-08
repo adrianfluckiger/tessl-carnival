@@ -1007,6 +1007,40 @@ describe('skating the halfpipe by the gate', () => {
     }
   });
 
+  it('is drawn on the pipe only over its footprint, never riding the ground beside it', () => {
+    // What `halfpipeRider` in render.ts checks before drawing the rider on the ramp.
+    const onPipe = (pose: { u: number; v: number }, depth: number) =>
+      pose.u >= 0 && pose.u <= length && pose.v >= 0 && pose.v <= depth;
+    const busy = layoutMidway(['a', 'b', 'c', 'd']);
+    const busyFeatures = skateFeatures(busy);
+    const busyPipe = busyFeatures.find((f) => f.kind === 'halfpipe')!;
+    const [busyProp] = busyPipe.props;
+    const starts = (p: typeof prop) => [
+      { x: p.x + 1, y: p.y + p.h + 0.5 },
+      { x: p.x + p.w - 1, y: p.y + p.h + 0.5 },
+      { x: p.x + p.w + 0.5, y: p.y + 2 },
+      { x: p.x - SKATE_REACH + 0.1, y: p.y + 2 },
+    ];
+    for (const [m, all, feature, p] of [
+      [map, features, pipe, prop],
+      [busy, busyFeatures, busyPipe, busyProp],
+    ] as const) {
+      for (const from of starts(p)) {
+        expect(featureInReach(all, from)).toBe(feature);
+        let besideAlong = false;
+        for (let t = 0; t <= PLAYER_HALFPIPE_LENGTH; t += 0.01) {
+          const pose = playerTrickAt(startTrick(m, feature, 0, from), t);
+          // On the ground in front, u alone would put them on the ramp.
+          if (pose.z === 0 && pose.u >= 0 && pose.u <= length && !onPipe(pose, p.h))
+            besideAlong = true;
+          // On the ground, the shadow is never drawn raised onto the ramp.
+          if (pose.z === 0 && onPipe(pose, p.h)) expect(halfpipeHeight(pose.u)).toBe(0);
+        }
+        if (from.y > p.y + p.h) expect(besideAlong).toBe(true);
+      }
+    }
+  });
+
   it('takes the same time for every trick, a little longer than the handrail', () => {
     expect(PLAYER_HALFPIPE_LENGTH).toBeCloseTo(Object.values(times).reduce((a, b) => a + b, 0));
     pipe.tricks.forEach((_, index) => {
