@@ -23,5 +23,28 @@
         "model": "claude-sonnet-5-5"
       }
     }
+  },
+  "verify": {
+    "groups": {
+      "midway": {
+        "path": "verifiers/midway/*.json",
+        "level": "warn",
+        "include": [
+          "src/midway/render.ts"
+        ],
+        "content": {
+          "regexAny": [
+            "pose\\.u\\s*[<>]"
+          ]
+        }
+      },
+      "review-lenses": {
+        "path": "verifiers/review-lenses/*.json",
+        "level": "warn",
+        "include": [
+          "review-lenses/**/SKILL.md"
+        ]
+      }
+    }
   }
 }

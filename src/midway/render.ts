@@ -2975,9 +2975,14 @@ function courseRider(ctx: Ctx, prop: Prop, pose: RailSkaterPose, look: SkaterLoo
   rideRamp(ctx, at(u, v, pose.z), pose, height, look);
 }
 
+/** Whether `halfpipeRider` draws `pose` on the ramp: over its footprint, not riding the ground beside it. */
+export function onHalfpipe(prop: Prop, pose: { u: number; v: number }): boolean {
+  return pose.u >= 0 && pose.u <= HALFPIPE.length && pose.v >= 0 && pose.v <= prop.h;
+}
+
 /** The player on the halfpipe by the gate, at `pose` in tiles from its back corner. */
 function halfpipeRider(ctx: Ctx, prop: Prop, pose: RailSkaterPose, look: SkaterLook) {
-  const onPipe = pose.u >= 0 && pose.u <= HALFPIPE.length;
+  const onPipe = onHalfpipe(prop, pose);
   const ground = at(prop.x + pose.u, prop.y + pose.v, onPipe ? halfpipeHeight(pose.u) : 0);
   oval(ctx, ground[0], ground[1], 5, 2, palette.shadow);
   const feet = at(prop.x + pose.u, prop.y + pose.v, pose.z);
