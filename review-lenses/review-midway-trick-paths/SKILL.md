@@ -21,7 +21,7 @@ For each trick the change can affect, list the starts `featureInReach` accepts f
 
 Then read how `drawPlayerTrick` and the rider painters in `src/midway/render.ts` draw that pose: which prop they treat the rider as on, and from which height. The handrail is drawn from `deck - 0.05` while `railHeight` starts at the deck.
 
-Check the tests in `src/midway/world.test.ts` against the same list: a trick on it is covered when its test loops over starts on every side of each prop, beside the prop included, and in a busy layout.
+Check the tests in `src/midway/world.test.ts` against the same list: a trick on it is covered when its test loops over starts on every side of each prop, beside the prop included, and in a busy layout, and the tests exercise the renderer's own check, imported from `render.ts`, not a copy of it in the test.
 
 ## Threshold
 

@@ -95,7 +95,11 @@ hides for now.
   handrail is drawn from `deck - 0.05` while `railHeight` starts at the deck,
   and the held board's hand is chosen in `render.ts`
   (`hand(s < 0.5 ? dir : -dir)`). Step the whole loop every 0.01 s to check
-  clearance and jumps, not one moment. Keep the positions `render.ts` draws for
+  clearance and jumps, not one moment. When a test checks a decision `render.ts`
+  makes, such as whether the rider is on a prop, export that check from
+  `render.ts`, have the painter call it, and import it in `world.test.ts`, as
+  `onHalfpipe` is today. A copy of the check written inside the test stays
+  green when `render.ts` changes. Keep the positions `render.ts` draws for
   the moving parts, such as hands, a held board or bottle, and the ends of a
   spray, in that pose function too, as `podiumPose` and `sprayArcAt` in
   `src/midway/world.ts` do, and have `render.ts` draw from them. A test of a
@@ -150,22 +154,39 @@ You often work on an issue with nobody around to answer questions.
 
 - **Read the issue's "Done when"** and treat it as the checklist.
 - **"It's not on the carnival" means check the deploy.** A merge reaches the
-  Pages link only when the **Deploy to GitHub Pages** run for that commit
-  deploys it. When an issue or review says a merged change isn't showing, find
-  the run for the merge commit with
-  `gh run list --workflow pages.yml --commit <merge sha>`, then
-  `gh run view <run id>` to see its jobs, before calling it done. It's live
-  only when that run finished and its `deploy` job succeeded. A run still going
-  isn't done yet. A successful run whose `build` and `deploy` were skipped means
-  Pages is off in this repository, so nothing was published: say so. If the run
-  failed, read the failed job's log (`gh run view <run id> --log-failed`). A
-  failure outside the change, such as the Pages API or an artifact not found,
-  gets one re-run (`gh run rerun <run id> --failed`); check that re-run's
-  result the same way. A failure in `npm ci`, `npm run build` or the Pages
-  setup will fail again on the same commit, so it needs a fix, in its own
-  issue when it's outside yours. Until a run deploys the change, say which run
-  failed or skipped and why in your reply, and don't close the issue as
-  already done.
+  Pages link only when a **Deploy to GitHub Pages** run deploys it. When an
+  issue or review says a merged change isn't showing, find the run for the
+  merge commit with `gh run list --workflow pages.yml --commit <merge sha>`,
+  then `gh run view <run id>` to see its jobs, before calling it done. It's
+  live only when that run, or a later run on `main` whose commit contains the
+  merge commit, finished and its `deploy` job succeeded. A run still going
+  isn't done yet. A successful run whose `build` and `deploy` were skipped
+  means Pages is off in this repository, so nothing was published: say so. A
+  cancelled run deployed nothing itself, because `pages.yml` cancels a run
+  still in progress when a later push to `main` starts one. Find the later
+  runs with `gh run list --workflow pages.yml --branch main`. For each one,
+  `git fetch origin <run sha>`, then
+  `git merge-base --is-ancestor <merge sha> <run sha>`. If that exits 0, the
+  run's commit contains the merge commit: check that run the same way as the
+  first (deployed, still going, skipped, failed or cancelled), and the change
+  is live once any such run deployed. If it exits 1, that run doesn't carry
+  the change and doesn't count. If no later run carries it, nothing has
+  deployed the change yet, which doesn't by itself mean `main` lost the merge
+  commit: say which runs you checked and don't call it live. If `gh`, the
+  fetch or `merge-base` fails (`merge-base` exits with anything but 0 or 1),
+  you can't tell: don't call it live, and say which command failed. Don't
+  re-run a cancelled run when a later one exists: it would deploy the older
+  commit over the newer one. Only a run with no later run on `main` gets a
+  re-run. If a run failed, read the failed job's log
+  (`gh run view <run id> --log-failed`). A failure outside the change, such as
+  the Pages API or an artifact not found, gets one re-run
+  (`gh run rerun <run id> --failed`), when it has no later run on `main`;
+  check that re-run's result the same way. A failure in `npm ci`,
+  `npm run build` or the Pages setup will fail again on the same commit, so it
+  needs a fix, in its own issue when it's outside yours. Until a run deploys
+  the change, say which run failed, was skipped or was cancelled, and why, or
+  that it is still going or that you couldn't tell, in your reply, and don't
+  close the issue as already done.
 - **Stay inside the issue.** If you notice something else wrong along the way,
   such as a stale doc, a weak test or a colour that skips the theme, don't fix
   it: mention it in the pull request so it can get its own issue.
