@@ -170,8 +170,9 @@ You often work on an issue with nobody around to answer questions.
   run's commit contains the merge commit: check that run the same way as the
   first (deployed, still going, skipped, failed or cancelled), and the change
   is live once any such run deployed. If it exits 1, that run doesn't carry
-  the change and doesn't count; if no later run carries it, `main` no longer
-  contains the merge commit, so say so and don't call it live. If `gh`, the
+  the change and doesn't count. If no later run carries it, nothing has
+  deployed the change yet, which doesn't by itself mean `main` lost the merge
+  commit: say which runs you checked and don't call it live. If `gh`, the
   fetch or `merge-base` fails (`merge-base` exits with anything but 0 or 1),
   you can't tell: don't call it live, and say which command failed. Don't
   re-run a cancelled run when a later one exists: it would deploy the older
