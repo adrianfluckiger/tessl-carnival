@@ -50,6 +50,11 @@ rule needs to be clearer or more prominent, and that's worth filing too.
   and review comments where it was caught; and where it should live, usually
   `AGENTS.md`, a skill under `skills/`, or the repository's code review lenses.
   End with a "Done when" saying the rule is written down there.
-- **No duplicates.** Check the open issues first.
+- **No duplicates.** Check the open issues first. If the project also records
+  Tessl findings (a Learn from past work loop does), list its open findings
+  too, with the Tessl MCP server's `finding_list` tool (`state: open`). Skip a
+  rule that an open issue or an open finding already proposes: findings triage
+  turns those findings into issues. If the findings can't be listed, file as
+  usual and say in the issue that open findings weren't checked.
 - **Nothing found is a fine result.** Early in a repository's life there may be
   too few reviews to show a pattern. Say so, and file nothing.
