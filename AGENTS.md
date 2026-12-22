@@ -168,7 +168,34 @@ You often work on an issue with nobody around to answer questions.
   already done.
 - **Stay inside the issue.** If you notice something else wrong along the way,
   such as a stale doc, a weak test or a colour that skips the theme, don't fix
-  it: mention it in the pull request so it can get its own issue.
+  it: list it in the pull request description under "Noticed, not changed" so
+  it can get its own issue. Do the same for a review finding you decline as
+  true but out of scope; this changes where a decline is recorded, not when to
+  decline. Besides your reply in its thread, add it to that list with a link to
+  the thread and one sentence on where the fix belongs. A reply alone ends up
+  in a resolved thread, and nobody files the issue. `--body-file` replaces the
+  whole description, so right before the edit read
+  `pullRequest { body lastEditedAt createdAt }` with `gh api graphql`, and
+  start the file from that body. Add the entry, run
+  `gh pr edit <n> --body-file <file>`, then read the body again and the
+  description's history,
+  `pullRequest { userContentEdits(last: 10) { nodes { editedAt editor { login } diff } } }`.
+  Your read's time is its `lastEditedAt`, or `createdAt` when that is null.
+  Handle every result:
+  - The edit exits 0, the body read back has the entry, and the history has no
+    edit after your read's time but your own: the list has it.
+  - The history has someone else's edit after your read's time and before
+    yours: your file may have dropped it. Put its change back from its `diff`
+    with the same steps. If you can't, say in the thread reply and the ready
+    note that the description may have lost that edit, naming its editor and
+    time.
+  - The edit fails, or the body read back has no entry: say in the thread
+    reply and the ready note that the description doesn't list it, with the
+    thread link and where the fix belongs, so the owner can file the issue.
+  - The read before the edit, the read back or the history read fails: don't
+    claim the description lists it, or that it doesn't. Say in the thread
+    reply and the ready note that you couldn't confirm it is there, name the
+    command that failed, and give the thread link and where the fix belongs.
 - **If something is unclear,** pick the simplest reading that keeps the house
   rules, and say which reading you picked in the pull request.
 - **Check rule wording an issue gives you.** When an issue supplies wording
