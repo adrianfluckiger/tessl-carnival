@@ -24,7 +24,7 @@
     },
     {
       "name": "method-criteria-reportable",
-      "rule": "Every condition the Method states for when something is covered, holds or goes wrong (for example 'a trick on it is covered when ...') has a matching clause in the Threshold, and a Reporting bullet that a finding of that condition can meet. Fail when the Method states such a condition, for example that the tests exercise the renderer's own check imported from render.ts, that no Threshold clause asks reviewers to report or that no Reporting bullet can express. Pass when every such condition has both, or when the Method states no such condition: instructions to read files or follow code are not conditions."
+      "rule": "Every condition the Method states for when something is covered, holds or goes wrong (for example 'a trick on it is covered when ...') has a matching clause in the Threshold, and a Reporting bullet that a finding of that condition can meet. Fail when the Method states such a condition, for example that the tests exercise the renderer's own check imported from render.ts, that no Threshold clause asks reviewers to report or that no Reporting bullet can express. Pass when every such condition has both, or when the Method states no such condition: instructions to read files or follow code are not conditions. A case the lens excludes on purpose, in a 'Do not report' item or by saying elsewhere to skip it, needs no Threshold clause or Reporting bullet, even when the Method explains what goes wrong in it (for example that a missing game.ts makes src/games/index.test.ts fail)."
     }
   ]
 }
