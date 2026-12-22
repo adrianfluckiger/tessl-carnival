@@ -2,7 +2,7 @@
   "name": "Review lens sections agree with each other",
   "instruction": "A Code Review lens gives reviewers one consistent set of instructions: what it covers (Scope), how to check (Method), what to report (Threshold), what not to report (Do not report) and how to report (Reporting) must not contradict each other.",
   "relevant_when": "A Code Review lens SKILL.md under review-lenses/ with Scope, Method, Threshold, Do not report or Reporting sections.",
-  "context": "Lens self-contradictions were raised in review on #5, #8 and #61, four threads across three pull requests; fixing one of them took #8 and #11. Judge only whether the lens agrees with itself, never whether a claim it makes about other files is true. General Reporting bullets such as 'State the fix' apply to every kind of finding and are not a contradiction.",
+  "context": "Lens self-contradictions were raised in review on #5, #8 and #61, four threads across three pull requests; fixing one of them took #8 and #11. Judge only whether the lens agrees with itself, never whether a claim it makes about other files is true. General Reporting bullets such as 'State the fix' apply to every kind of finding and are not a contradiction. On #69 (head 66f8b81) the trick-paths lens Method gained a coverage condition (tests import the renderer's check) with no matching Threshold clause or Reporting bullet, the mirror of #61 r4760013256.",
   "scope": "file",
   "scope_reason": "Each lens is one self-contained SKILL.md, and every section the rule compares is in it.",
   "checklist": [
@@ -21,6 +21,10 @@
     {
       "name": "method-produces-references",
       "rule": "Anything the Threshold or Reporting refers back to (such as 'the same list' or 'the Method's list') is produced by a Method step for every kind of change the Scope covers."
+    },
+    {
+      "name": "method-criteria-reportable",
+      "rule": "Every condition the Method states for when something is covered, holds or goes wrong (for example 'a trick on it is covered when ...') has a matching clause in the Threshold, and a Reporting bullet that a finding of that condition can meet. Fail when the Method states such a condition, for example that the tests exercise the renderer's own check imported from render.ts, that no Threshold clause asks reviewers to report or that no Reporting bullet can express. Pass when every such condition has both, or when the Method states no such condition: instructions to read files or follow code are not conditions."
     }
   ]
 }
