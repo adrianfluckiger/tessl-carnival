@@ -168,7 +168,20 @@ You often work on an issue with nobody around to answer questions.
   already done.
 - **Stay inside the issue.** If you notice something else wrong along the way,
   such as a stale doc, a weak test or a colour that skips the theme, don't fix
-  it: mention it in the pull request so it can get its own issue.
+  it: list it in the pull request description under "Noticed, not changed" so
+  it can get its own issue. Do the same for a review finding you decline as
+  true but out of scope; this changes where a decline is recorded, not when to
+  decline. Besides your reply in its thread, add it to that list with a link to
+  the thread and one sentence on where the fix belongs. `--body-file` replaces
+  the whole description, so start the file from the current one
+  (`gh pr view <n> --json body --jq .body`), add the entry, then run
+  `gh pr edit <n> --body-file <file>` and read the body again. A reply alone
+  ends up in a resolved thread, and nobody files the issue. If the edit exits 0
+  and the body you read back has the entry, the list has it. Otherwise (the
+  read, the edit or the read back failed, or the entry isn't there), don't
+  claim the description lists it: say in the thread reply and in the ready
+  note that it doesn't, with the thread link and where the fix belongs, so the
+  owner can file the issue from there.
 - **If something is unclear,** pick the simplest reading that keeps the house
   rules, and say which reading you picked in the pull request.
 - **Check rule wording an issue gives you.** When an issue supplies wording
