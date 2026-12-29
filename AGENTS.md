@@ -171,18 +171,27 @@ You often work on an issue with nobody around to answer questions.
   it: mention it in the pull request so it can get its own issue.
 - **If something is unclear,** pick the simplest reading that keeps the house
   rules, and say which reading you picked in the pull request.
-- **Check rule wording an issue gives you.** When an issue supplies wording
-  for `AGENTS.md`, a skill or a review lens, treat it as a draft. For each
-  check the rule has an agent run, say what to do with every result: it
-  passed, it definitely failed, it is still running or was skipped, or the
-  command itself failed. Don't let an "otherwise" or "if X, then Y" branch
-  turn a result you can't confirm into a claim someone will act on. Before
-  writing what a command's result means, read what the command and the
-  workflow behind it do (for example `.github/workflows/pages.yml`). Fixing
-  the wording is part of the issue: say in the pull request what you changed
-  and why. The deploy check and the check before replying that a review
-  finding is fixed, both in this section, show the finished shape: point to
-  them rather than repeating them.
+- **Check rule wording an issue gives you.** When an issue supplies wording for
+  `AGENTS.md`, a skill or a review lens, treat it as a draft. For each check the
+  rule has an agent run, say what to do with every result: it passed, it
+  definitely failed, it is still running or was skipped, or the command itself
+  failed. Don't let an "otherwise" or "if X, then Y" branch turn a result you
+  can't confirm into a claim someone will act on. For each write the rule has an
+  agent make, such as `gh pr edit`, `gh run rerun` or `gh issue create`, decide
+  what happened from a read afterwards, not from the command's exit code: a
+  write that exits non-zero may still have landed, so a failed write followed by
+  a failed read means you can't tell, and the rule says so rather than claiming
+  the write landed or didn't. And say what happens if another run or person
+  changes the same thing between the agent's read and its write. If nothing in
+  GitHub stops that, say in the rule what can be lost, and put what matters
+  somewhere that can't be overwritten, such as a new comment of the agent's own
+  like the ready note, instead of adding steps to detect the race. Before
+  writing what a command's result means, read what the command and the workflow
+  behind it do (for example `.github/workflows/pages.yml`). Fixing the wording
+  is part of the issue: say in the pull request what you changed and why. The
+  deploy check and the check before replying that a review finding is fixed,
+  both in this section, show the finished shape: point to them rather than
+  repeating them.
 - **Leave these alone** unless the issue asks for them: `.github/`, `tessl.json`,
   `.tessl/` and `package-lock.json`.
 - **Don't add dependencies.** `npm ci` has to stay quick, and the cloud machine

@@ -44,6 +44,13 @@
         "include": [
           "review-lenses/**/SKILL.md"
         ]
+      },
+      "agent-guidance": {
+        "path": "verifiers/agent-guidance/*.json",
+        "level": "warn",
+        "include": [
+          "AGENTS.md"
+        ]
       }
     }
   }

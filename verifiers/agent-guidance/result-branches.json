@@ -1,0 +1,18 @@
+{
+  "name": "AGENTS.md rules say what to do when a check fails, and never turn an unconfirmed result into a claim",
+  "instruction": "Every check an AGENTS.md rule has an agent run says what to do when the check's command itself fails, and no branch turns a failed or unconfirmed result into a definite claim.",
+  "relevant_when": "AGENTS.md has a rule that tells an agent to run a command (gh, git, a read or an edit) and to say, reply or decide something from its result.",
+  "context": "AGENTS.md, 'Working on an issue', 'Check rule wording an issue gives you': for each check a rule has an agent run, say what to do with every result, including the command itself failing, and don't let an 'otherwise' branch turn a result you can't confirm into a claim. Agent-written rules still reached review with that hole: on #60 (r4751746211) a failed fetch was reported as a fix pushed after the merge, repaired with a can't-tell branch (r4751775528); on #69 (r4926782459) no later run was read as main losing the merge; on #73 (r5014503266, r5014579655) a failed read or edit was reported as the description not listing an entry. The bullet 'Before you reply that a review finding is fixed' shows the finished shape: 'If the fetch fails or merge-base exits with anything but 0 or 1, you can't tell'. Judge only the wording in AGENTS.md, never whether a claim it makes about other files or workflows is true.",
+  "scope": "file",
+  "scope_reason": "Each rule, the commands it has an agent run and the branches it gives for their results are all in AGENTS.md.",
+  "checklist": [
+    {
+      "name": "command-failure-branch",
+      "rule": "For each command a rule has an agent run and act on, the rule says what to do when that command itself fails (a failed fetch, read or API call, or an exit code other than the ones the rule interprets), as the bullet 'Before you reply that a review finding is fixed' does with 'If the fetch fails or merge-base exits with anything but 0 or 1, you can't tell'. Pass when AGENTS.md has no rule that acts on a command's result. Exceptions: do not judge whether a successful result is still current (such as a later deploy superseding one), races between a read and a write (the 'Check rule wording an issue gives you' bullet covers those), or run states that only a workflow file defines (such as a cancelled Pages run)."
+    },
+    {
+      "name": "no-unconfirmed-claims",
+      "rule": "No 'Otherwise', 'If not' or other catch-all branch that includes a failed command or a missing result leads to a definite claim such as 'not in what merged', 'doesn't list it', 'main lost the merge' or 'live', and a write that exits non-zero is not by itself treated as evidence that nothing was written. A branch that says the agent can't tell, and makes no claim either way, passes. Exceptions: do not judge whether a successful result is still current (such as a later deploy superseding one), races between a read and a write (the 'Check rule wording an issue gives you' bullet covers those), or run states that only a workflow file defines (such as a cancelled Pages run)."
+    }
+  ]
+}
